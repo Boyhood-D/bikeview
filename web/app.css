@@ -63,7 +63,7 @@ a{color:inherit}
 
 /* Content */
 .view{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}.scroller{position:relative}.view.gone{position:absolute;z-index:0;left:var(--side);right:var(--side);pointer-events:none;will-change:transform,opacity}
-.wishes{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}.bicycle{display:block;stroke-width:5}
+.wishes{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}.bicycle{display:block;stroke-width:5}.scene .bicycle{width:150px;height:auto;margin-inline:auto;color:var(--action)}
 .head{display:flex;align-items:center;gap:4px;min-height:44px}.head h2{flex:1;min-width:0;font-size:1.65rem;font-weight:600;line-height:1.15;overflow-wrap:anywhere}
 h3{font-size:1.1rem;font-weight:600}
 .section{display:grid;gap:10px;grid-template-columns:minmax(0,1fr);padding-top:6px}
@@ -92,7 +92,7 @@ button.row{transition:background .25s}button.row:active{background:var(--fill);t
 .main-action{background:var(--action);color:var(--on-action)}.quiet{background:var(--fill);font-weight:550}.main-action:active,.quiet:active{transform:scale(.97);transition-duration:.08s}.main-action svg,.quiet svg{width:21px;height:21px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}.quiet.small{min-height:44px;font-size:.95rem}.quiet.danger{background:none}
 /* Actions named under their picture. */
-.deeds{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}.deeds button{display:grid;justify-items:center;align-content:center;gap:5px;min-height:64px;padding:8px 1px;border-radius:var(--r-card);background:var(--fill);font-size:min(.88rem,13.5px);font-weight:550;line-height:1.15;text-align:center;transition:transform .16s var(--out)}.deeds button:active{transform:scale(.96)}.deeds svg{width:23px;height:23px}.deeds [aria-pressed=true] svg{fill:currentColor}.deeds.busy{opacity:.5;pointer-events:none}
+.deeds{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}.deeds button{display:grid;justify-items:center;align-content:center;gap:5px;min-height:64px;padding:8px 1px;border-radius:var(--r-card);background:var(--fill);font-size:min(.88rem,13.5px);font-weight:550;line-height:1.15;text-align:center;transition:transform .16s var(--out)}.deeds button:active{transform:scale(.96)}.deeds svg{width:23px;height:23px}.deeds [aria-pressed=true] svg{fill:currentColor}.deeds button:disabled{opacity:.5}
 .quick{display:flex;gap:8px;overflow:auto hidden;scrollbar-width:none;margin:0 -16px;padding:0 16px}.quick::-webkit-scrollbar{display:none}.quick button{flex:1 0 auto;min-height:44px;padding:0 10px;border-radius:22px;background:var(--fill);font-size:.92rem;font-weight:550;white-space:nowrap}.quick [aria-pressed=true]{background:var(--action);color:var(--on-action)}
 .length{gap:4px}.length .wanted{align-items:center}.length .segments{width:min(190px,58%)}.length .segments button{min-height:38px}
 .folds{border-radius:var(--r-card);background:var(--group);overflow:hidden}.folds details{border-radius:0;background:none}.folds details+details{border-top:.5px solid var(--hair)}
@@ -190,7 +190,7 @@ details[open]>div{transform-origin:0 0}@supports not (interpolate-size:allow-key
 .progress{height:6px;border-radius:3px;background:var(--fill);overflow:hidden}.progress i{display:block;height:100%;transform-origin:0 50%;background:var(--action)}
 
 /* Follow */
-.follow{position:absolute;z-index:4;display:grid;gap:12px;left:calc(10px + env(safe-area-inset-left));right:calc(10px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));padding:16px;border-radius:var(--r-sheet)}
+.follow{max-height:calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:hidden auto;overscroll-behavior:contain;position:absolute;z-index:4;display:grid;gap:12px;left:calc(10px + env(safe-area-inset-left));right:calc(10px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));padding:16px;border-radius:var(--r-sheet)}
 .app.following :is(.panel,.tabs,.act){display:none}.app:not(.planning,.following) .legend-box{display:none}.app.following .tools{opacity:1!important;visibility:visible!important}
 .turn{display:flex;align-items:center;gap:14px}.sign>svg:not(.mascot){display:block;width:54px;height:54px;stroke-width:2.4}.turn strong{display:block;font-size:1.9rem;line-height:1.05;font-variant-numeric:tabular-nums}.turn span{font-size:1.06rem;line-height:1.3}
 .follow.away .turn{color:var(--bad)}
@@ -289,3 +289,9 @@ details[open]>div{transform-origin:0 0}@supports not (interpolate-size:allow-key
 .portrait .face{animation:pop .5s var(--spring)}.sample.safe svg:last-child{animation:pop .45s .35s var(--spring) backwards}.sample.found>svg{animation:pop .5s var(--spring)}
 .welcome .foot .main-action{animation:appear .3s}
 .hello .link{justify-self:center;text-align:center;font-size:.95rem}
+/* Pictures in two tones: what is chosen fills up */
+svg.glyph{fill:currentColor;stroke:currentColor;stroke-width:5}.glyph .soft{stroke:none;opacity:.2;transition:opacity .25s}
+:is([aria-current],[aria-pressed=true])>.glyph .soft{opacity:.55}.deeds [aria-pressed=true]>.glyph .soft{opacity:1}
+.i-sun .soft,.i-storm .soft{fill:var(--sun);opacity:.95}:is(.i-rain,.i-snow) .soft{fill:#5aa7dc;opacity:.42}.i-cloud .soft{opacity:.16}
+/* Two actions side by side keep one line each */
+.pair>button{padding-inline:10px}

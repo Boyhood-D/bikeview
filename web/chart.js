@@ -36,7 +36,7 @@ export function profile(route,{emptyAt=null,onSpot,mode='slope',spot=null}){
   const hide=()=>{cursor.setAttribute('visibility','hidden');reading.textContent=say('Touchez le profil pour lire un point.');onSpot(null);};
   const read=event=>{const box=picture.getBoundingClientRect();show(end*(event.clientX-box.left)/box.width);};
   const chart=make('div',{class:'chart',tabindex:0,role:'slider','aria-label':'Profil d’altitude','aria-valuemin':0,'aria-valuemax':Math.round(end/100)/10,'aria-valuenow':0,
-    onpointerdown:read,onpointermove:read,onpointerleave:hide,onpointercancel:hide,onblur:hide,
+    onpointerdown:read,onpointermove:read,onpointerleave(event){if(event.pointerType!=='touch')hide();},onpointercancel:hide,onblur:hide,
     onkeydown(event){const step={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1}[event.key];if(step){event.preventDefault();show(at+step*end/50);}else if(event.key==='Home'||event.key==='End'){event.preventDefault();show(event.key==='End'?end:0);}}},picture);
   if(spot!==null)show(spot);
   return make('div','card',make('h3',null,mode==='ground'?'Altitude et revêtement':'Altitude et pente'),chart,reading,make('div','legend',swatches(tonesOf(route,mode)),emptyAt!==null&&make('span',null,'Trait pointillé : batterie vide au pire')));

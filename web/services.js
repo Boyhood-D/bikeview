@@ -131,6 +131,7 @@ export function withoutSpurs(data){
   const useless=(i,j)=>{if((work-=j-i)<0)return false;const size=along[j]-along[i];return size<=total*.4&&new Set(raw.slice(i,j+1).map(key)).size<=Math.max((j-i+1)*.6,(j-i+1)/2+.5);};
   for(let i=0;i<raw.length;i++){
     const back=places.get(key(raw[i])).findLast(j=>j>i&&j-i<raw.length-1&&useless(i,j));
+    if(work<0)return data;
     if(back!==undefined){if(along[back]-along[i]>1)cuts.push([i,back]);i=back;}
   }
   if(!cuts.length)return data;
@@ -304,6 +305,8 @@ function alike(a,b){
 // Weather, read where the rider will be at the hour they will be there.
 // MeteoSwiss models first (1 to 2 km wide cells); beyond their five days, the best model Open-Meteo has.
 const MODELS=['meteoswiss_icon_seamless','best_match'];
+// Above three degrees, what is announced as snow reaches the road as rain.
+export const falling=(code,temp)=>temp<=3?code:code>=71&&code<=77?61:code===85||code===86?80:code;
 export function readHour(hourly,time){
   const times=hourly?.time,at=times?.findLastIndex(value=>value*1000<=time)??-1;
   if(at<0||time-times[at]*1000>36e5)return null;
@@ -317,7 +320,7 @@ export function readHour(hourly,time){
   const a=arrow(at)??arrow(next)??[0,0],b=arrow(next)??a,x=a[0]+(b[0]-a[0])*part,y=a[1]+(b[1]-a[1])*part;
   // Rain is the sum of the hour that ends at the given time.
   const rainAt=part>0?next:at;
-  return {temp,feels:between('apparent_temperature')??temp,rain:value('precipitation',rainAt)??0,rainChance:value('precipitation_probability',rainAt)??0,wind:Math.hypot(x,y),windFrom:(Math.atan2(x,y)*180/Math.PI+360)%360,gust:between('wind_gusts_10m')??0,code:value('weather_code',part>.5?next:at)??0};
+  return {temp,feels:between('apparent_temperature')??temp,rain:value('precipitation',rainAt)??0,rainChance:value('precipitation_probability',rainAt)??0,wind:Math.hypot(x,y),windFrom:(Math.atan2(x,y)*180/Math.PI+360)%360,gust:between('wind_gusts_10m')??0,code:falling(value('weather_code',part>.5?next:at)??0,temp)};
 }
 // The answer covers whole days, so passage times can be refined afterwards without asking again.
 export async function forecast(route,start,timeAt,{signal}={}){
@@ -368,12 +371,13 @@ export async function closuresNear(route,{signal}={}){
   let [west,south,east,north]=[180,90,-180,-90];
   for(const {lon,lat} of route.points){west=Math.min(west,lon);east=Math.max(east,lon);south=Math.min(south,lat);north=Math.max(north,lat);}
   const {results=[]}=await json(identify({geometry:[west,south,east,north].map(value=>value.toFixed(4)),geometryType:'esriGeometryEnvelope',layers:'all:ch.astra.veloland-sperrungen_umleitungen,ch.astra.mountainbikeland-sperrungen_umleitungen',returnGeometry:true,geometryFormat:'geojson',limit:100}),{signal,limit:5e6,keep:true});
-  const seen=new Set();
+  const seen=new Set();let room=200000;
   return results.flatMap(({id,geometry,properties:p})=>{
     const lines=(geometry?.geometries??[geometry]).flatMap(part=>linesOf(part?.coordinates)).map(line=>line.filter(point=>Number.isFinite(point?.[0])));
     // A straight closure can cross the ride between two of its points: each line is read every 100 metres at least.
     const dense=lines.flatMap(line=>line.flatMap(([lon,lat],i)=>{
       const [x,y]=line[i+1]??[lon,lat],parts=Math.min(300,Math.max(1,Math.ceil(haversine({lon,lat},{lon:x,lat:y})/100)));
+      if((room-=parts)<0)throw new Trouble('La réponse du service est illisible.');
       return Array.from({length:parts},(_,n)=>[lon+(x-lon)*n/parts,lat+(y-lat)*n/parts]);
     })),step=Math.ceil(dense.length/2000);
     if(seen.has(id)||!dense.some(([lon,lat],i)=>i%step===0&&near(route,lon,lat).gap<80))return [];

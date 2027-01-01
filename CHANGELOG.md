@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.7.0 bêta · 2027-01-01
+
+A full audit of the interface, the security and the speed.
+
+- The result of a search shows the battery and the weather first, then the most important warning. Closures come before everything else, and the other warnings wait under one line.
+- New pictograms in two tones, rounder and easier to tell apart. What is chosen fills up.
+- The loops are compared by their distance, time and difficulty. The legend on the map is smaller.
+- A detail that is opened comes into view at once. The weather picture and its words describe the same hour, and snow is only announced when it is cold enough.
+- Lighter start: the translations are only loaded when they are needed, and the font comes earlier.
+- During a ride: the emergency button stays available during a new calculation, old turns no longer stay on screen when the position is lost, and the map stays centred when the phone is turned.
+- « Inverser » only counts once the new route is found. « Maintenant » means now. The map comes back by itself when the network returns.
+- The rider is told when the device refuses to keep the ride under way.
+- Account: two devices can change different things of the same bike, a session opened in another window is never closed by mistake, and a ride under way is finished before signing out.
+- Copies with doubles, very long tracks and answers of a service made to be heavy are handled safely. A new version waits while another window is open.
+
 ## 0.6.0 bêta · 2027-01-01
 
 - **Réglages** has its own place in the menu, with a gear, to the right of **Profil**. Its pages are sorted by subject, each with its current value.

@@ -8,7 +8,7 @@
 
 **[Open BikeView](https://boyhood-d.github.io/bikeview/)** · add it to your home screen to use it like an app.
 
-<p align="center"><img src="docs/images/ride.jpg" width="280" alt="Two loops from Interlaken with their slope, climb and time"> <img src="docs/images/follow.jpg" width="280" alt="Following a ride, with another route, the way back and the emergency page at hand"></p>
+<p align="center"><img src="docs/images/ride.jpg" width="280" alt="A loop from Bern with its slope, climb, time, battery and weather"> <img src="docs/images/follow.jpg" width="280" alt="Following a ride, with another route, the way back and the emergency page at hand"></p>
 
 ## Highlights
 

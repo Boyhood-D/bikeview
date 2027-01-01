@@ -20,7 +20,7 @@ const electric=bike=>bike.kind!=='muscle',bosch=bike=>electric(bike)&&bike.syste
 const SYSTEM=[['smart','App eBike Flow','Système intelligent, vélos depuis 2022'],['system2','App eBike Connect, ou un écran Purion, Intuvia, Kiox, Nyon','Système 2, vélos de 2014 à aujourd’hui'],['classic','Très ancien','Classic Line, avant 2014'],['all','Je ne sais pas','Voir tous les moteurs']];
 
 const QUESTIONS=[
-  {id:'kind',title:'Quel vélo avez-vous ?',text:'L’itinéraire, le temps et la batterie en dépendent.',pick:[['e25','Électrique 25 km/h','Le plus courant, sans plaque','motor'],['e45','Électrique 45 km/h','Avec une plaque jaune','time'],['muscle','Sans moteur','Seulement vos jambes','bike']],
+  {id:'kind',title:'Quel vélo avez-vous ?',text:'L’itinéraire, le temps et la batterie en dépendent.',pick:[['e25','Électrique 25 km/h','Le plus courant, sans plaque','bolt'],['e45','Électrique 45 km/h','Avec une plaque jaune','fast'],['muscle','Sans moteur','Seulement vos jambes','bike']],
     save:(bike,kind)=>({...bike,kind,name:NAMES[kind],weight:WEIGHTS[kind]})},
   {id:'type',title:'Quel genre de vélo ?',text:'Les pneus et la position changent la vitesse et les chemins possibles.',pick:[['trekking','Trekking','Polyvalent, pour tout faire'],['city','Ville','Position droite, pneus lisses'],['mtb','VTT','Gros pneus, pour les sentiers'],['gravel','Gravel','Route et chemins'],['road','Route','Léger, pneus fins'],['cargo','Cargo','Pour des enfants ou des charges']],
     save:(bike,type)=>({...bike,type})},
@@ -72,14 +72,14 @@ export function createWelcome({onDone}){
     if(at<0)state.bikes.push(bike);else state.bikes[at]=bike;
     draft.kept=state.chosen=bike.id;
     if(mode==='first'){state.rider=cleanRider(draft.rider);write('plan',{...read('plan',{}),quiet:draft.roads.quiet,ground:draft.roads.ground});}
-    if(!state.save())toast('L’appareil refuse d’enregistrer. Vos réponses seront perdues à la fermeture.');
+    draft.lost=!state.save();
   }
   function finish(){
     if(mode!=='tour')write('notice',1);
     const id=draft.kept??state.bike?.id,was=mode;
-    const close=()=>{box.close();box.replaceChildren();onDone(was,id);
+    const close=()=>{box.close();box.replaceChildren();onDone(was,id);if(draft.lost&&was==='bike')toast('L’appareil refuse d’enregistrer. Vos réponses seront perdues à la fermeture.');
       // The app comes up around the map, as after the opening.
-      if(was==='first'){const root=document.documentElement;root.classList.add('entering');setTimeout(()=>root.classList.remove('entering'),1000);}};
+      if(was==='first'&&!calm()){const root=document.documentElement;root.classList.add('entering');setTimeout(()=>root.classList.remove('entering'),1000);}};
     const move=settle(box,[{opacity:1,transform:'none'},{opacity:0,transform:'scale(1.03)'}],260);if(move){move.finished.then(close,close);}else close();
   }
   // With an account that already knows the bikes, there is nothing left to ask.
@@ -91,7 +91,7 @@ export function createWelcome({onDone}){
     if(by>0&&steps()[at].part==='hello')for(const step of list)if(step.part==='place')step.wanted=place.state!=='granted';
     const now=steps(),step=now[at];
     if(by>0&&step.part==='ask'&&!now.slice(at+1).some(({part})=>part==='ask'))keepBike();
-    if(by>0&&last()){if(mode==='bike')keepBike();finish();return;}
+    if(by>0&&last()){finish();return;}
     at=Math.max(0,at+by);show(by);
   }
   // Leaves out the questions, then the tour. The rules stay.
@@ -130,7 +130,7 @@ export function createWelcome({onDone}){
     if(step.part==='ask'){const {question}=step;return [make('header',null,make('h2',{id:'welcome-title'},question.title),make('p','note',question.text)),question.amount?amount(question.amount,question.id):question.roads?roads():options(question)];}
     if(step.part==='tour')return [make('div','tour',step.page.art(),make('h2',{id:'welcome-title'},step.page.title),make('p',null,step.page.text),step===list.find(({part})=>part==='tour')&&draft.kept&&result())];
     if(step.part==='keep')return [make('div','tour',make('div','sample safe',icon('cloud'),icon('check')),make('h2',{id:'welcome-title'},'Ne perdez rien'),make('p',null,'Avec un compte, vos balades, vos vélos et votre profil vous suivent, même si vous changez de téléphone ou effacez l’app.'),make('p','note','Gratuit et facultatif : une adresse e-mail suffit. Vous pourrez aussi le faire plus tard, dans « Profil ».'))];
-    return [make('header',null,make('h2',{id:'welcome-title'},'Avant de rouler')),make('ul','points',[['warn','Regardez la route, pas l’écran. Arrêtez-vous pour lire la carte.'],['flag','Les panneaux et les règles passent avant l’itinéraire proposé, qui peut être faux, fermé ou interdit à votre vélo.'],['battery','Le temps, la batterie et la météo sont des estimations. Gardez de la marge.'],['heart','Vous roulez sous votre responsabilité. En cas d’urgence, appelez le 144 ou le 112.']].map(([mark,text])=>make('li',null,icon(mark),make('span',null,text)))),
+    return [make('header',null,make('h2',{id:'welcome-title'},'Avant de rouler')),make('ul','points',[['warn','Regardez la route, pas l’écran. Arrêtez-vous pour lire la carte.'],['signs','Les panneaux et les règles passent avant l’itinéraire proposé, qui peut être faux, fermé ou interdit à votre vélo.'],['battery','Le temps, la batterie et la météo sont des estimations. Gardez de la marge.'],['heart','Vous roulez sous votre responsabilité. En cas d’urgence, appelez le 144 ou le 112.']].map(([mark,text])=>make('li',null,icon(mark),make('span',null,text)))),
       make('p','note','BikeView est en version bêta : des erreurs sont possibles. Gratuit et sans publicité. Sans compte, vos vélos et vos balades restent seulement sur cet appareil.')];
   }
   // The answers are worth something at once.
@@ -145,6 +145,8 @@ export function createWelcome({onDone}){
     bar.style.transform=before;pace.style.transform=was??(by||opening?'translateX(0)':`translateX(${part*100}%)`);
     if(opening)bar.style.transform='scaleX(0)';
     const main=make('div','step',body(step)),label=step.part==='hello'?'Commencer':step.part==='rules'?'J’ai compris':last()?'Terminer':'Continuer';
+    // Said here: a message of the app would be hidden under this page.
+    if(draft.lost)main.prepend(make('p',{class:'alert',role:'alert'},icon('warn'),make('span',null,'L’appareil refuse d’enregistrer. Vos réponses seront perdues à la fermeture.')));
     const needs=asks&&step.question.pick&&!draft.asked[step.question.id];
     const spot=old?.getBoundingClientRect();
     fill(box,make('div','road',make('div','bar',bar),pace),

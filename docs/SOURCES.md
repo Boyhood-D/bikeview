@@ -35,6 +35,7 @@ Fast e-bikes use a standard fastbike profile. Mountain bikes on Chemins use mtb,
 
 - [MapLibre GL JS](https://maplibre.org/) renders the map. Its modules, worker and stylesheet ship locally under the [BSD 3-Clause licence](../web/vendor/maplibre-LICENSE.txt). No CDN or MapLibre account is involved.
 - [Fredoka](https://github.com/hafontia/Fredoka-One), the typeface of titles and figures, ships locally under the [SIL Open Font License 1.1](../web/vendor/fredoka-LICENSE.txt).
+- [Phosphor Icons](https://github.com/phosphor-icons/core), the two-tone pictures in `web/icons.js`, ships locally under the [MIT License](../web/vendor/phosphor-LICENSE.txt).
 - The cat and the icons are original drawings of this project, under its MIT licence.
 - [Geolocation](https://developer.mozilla.org/en-US/docs/Web/API/Geolocation_API) supplies position with permission. Optional [speech synthesis](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesis) receives turn instructions. Device and browser provider terms apply.
 - The local server serves static files. If deployed to [GitHub Pages](https://docs.github.com/en/pages), page and asset requests are subject to [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).

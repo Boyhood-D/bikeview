@@ -18,6 +18,8 @@ export function createSheet({onChange}){
     tools.style.opacity=Math.max(0,Math.min(1,1-open*2.2));tools.style.visibility=open>.46?'hidden':'';legend.style.opacity=tools.style.opacity;legend.style.visibility=tools.style.visibility;
   }
   function tell(){
+    // On the road, the card of the ride decides what part of the map is seen.
+    if(panel.parentElement.classList.contains('following'))return;
     if(isSheet()){const all=offsets();onChange({left:28,right:80,top:44,bottom:panel.offsetHeight-Math.max(all[stop],all.half)+96});}
     else onChange({left:panel.offsetLeft+panel.offsetWidth+36,right:84,top:60,bottom:48});
   }

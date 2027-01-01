@@ -63,10 +63,10 @@ function overlay(on){settings.set('overlay',on?'on':'off');$('cycling').setAttri
 $('cycling').addEventListener('click',()=>{const on=settings.get('overlay')!=='on';overlay(on);toast(on?map.close?'Itinéraires de La Suisse à vélo affichés.':'Approchez la carte pour voir les itinéraires de La Suisse à vélo.':'Itinéraires officiels masqués.');});
 overlay(settings.get('overlay')==='on');addEventListener('localchange',()=>{const on=settings.get('overlay')==='on';if(on!==($('cycling').getAttribute('aria-pressed')==='true'))overlay(on);});
 // Another language: the page is written again. During a ride it starts again, and the ride comes back at its place.
-async function speak(code){if(follow.on){if(!await follow.hold()){toast('L’appareil refuse de garder la balade en cours. La langue changera après.');return;}settings.set('lang',code);location.reload();return;}settings.set('lang',code);setLanguage(settings.language());if(!navigator.onLine)status('Hors ligne');pages.plan.again();relegend();sheet.set(sheet.stop());}
+async function speak(code){if(follow.on){if(!await follow.hold()){toast('L’appareil refuse de garder la balade en cours. La langue changera après.');return;}settings.set('lang',code);location.reload();return;}const before=settings.get('lang');settings.set('lang',code);try{await setLanguage(settings.language());}catch{settings.set('lang',before);toast('Cette langue n’a pas pu être chargée. Réessayez avec une connexion.');return;}if(!navigator.onLine)status('Hors ligne');pages.plan.again();if(tab==='bikes')pages.bikes.taken();else if(tab!=='plan')pages[tab].draw();relegend();if(sheet.stop()!=='side')sheet.set(sheet.stop());}
 // Something came from the account: what is on screen is written again, never under a ride or something typed.
-addEventListener('cloudtake',()=>{
-  const other=settings.language()!==language();if(other&&!follow.on){setLanguage(settings.language());relegend();}
+addEventListener('cloudtake',async()=>{
+  const other=settings.language()!==language();if(other&&!follow.on){await setLanguage(settings.language()).catch(()=>{});relegend();}
   if((settings.get('overlay')==='on')!==($('cycling').getAttribute('aria-pressed')==='true'))overlay(settings.get('overlay')==='on');
   if(follow.on||document.activeElement?.matches('input,textarea,select'))return;
   if(tab==='plan'){if(other||!pages.plan.busy())pages.plan.again();}else if(tab==='bikes')pages.bikes.taken();else pages[tab].draw();

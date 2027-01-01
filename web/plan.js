@@ -13,7 +13,7 @@ import {legend} from './legend.js';
 import {GROUNDS} from './map.js';
 import {wishes} from './welcome.js';
 import {bicycle} from './art.js';
-import {swap,cascade,turnTo,enliven,roll,pop} from './motion.js';
+import {calm as calmed,swap,cascade,turnTo,enliven,roll,pop} from './motion.js';
 import {say} from './lang.js';
 import {goesAbroad} from './border.js';
 
@@ -49,7 +49,9 @@ const later=(days,hour)=>{const date=new Date();date.setDate(date.getDate()+days
 export const QUIET={direct:'Direct',calm:'Calme',away:'Loin des voitures'};
 export const GROUND={any:'tous revêtements',paved:'goudronné',natural:'chemins'};
 // Dry, a little or surely wet: one word for the whole ride.
-const wet=hours=>{const chance=Math.max(...hours.map(({rainChance})=>rainChance)),rain=Math.max(...hours.map(({rain})=>rain));return rain>=.3&&chance>=40||chance>=65?'Pluie probable':rain>=.1||chance>=35?'Pluie possible':'Temps sec';};
+// The picture and the words tell the same hour: the wettest one, or the middle of a dry ride.
+const wettest=hours=>hours.reduce((worst,hour)=>(hour.rain+.1)*hour.rainChance>(worst.rain+.1)*worst.rainChance?hour:worst,hours[Math.floor(hours.length/2)]);
+const wet=hours=>{const {rain,rainChance:chance,code}=wettest(hours),snow=sky(code)[1]==='snow';return rain>=.3&&chance>=40||chance>=65?snow?'Neige probable':'Pluie probable':rain>=.1||chance>=35?snow?'Neige possible':'Pluie possible':'Temps sec';};
 const degrees=hours=>{const all=hours.map(({temp})=>Math.round(temp)),low=Math.min(...all),high=Math.max(...all);return low===high?`${low}°`:say('{0} à {1}',low,high)+'°';};
 
 const crossings=new WeakMap(),abroad=route=>{if(!crossings.has(route))crossings.set(route,goesAbroad(route.points));return crossings.get(route);};
@@ -60,7 +62,7 @@ export function createPlan({map,sheet,onFollow,goTo,onWelcome,onUnblock}){
   let job=null,routes=[],chosen=0,latest=null,wanted=null,details=null,saved=null,calm=false,spot=null,part='battery',deed=null,riding=false,dragging=false,asked=0;
   // The main action stays at hand above the tabs, whatever the length of the page.
   function paint(){const act=$('act'),shown=deed&&!view.hidden;act.hidden=!shown;act.parentElement.classList.toggle('acting',Boolean(shown));}
-  function action(mark,label,run){deed=label?run:null;if(deed)fill($('act'),make('button',{type:'button',class:'main-action',onclick:()=>deed?.()},mark&&icon(mark),label));paint();}
+  function action(mark,label,run){deed=label?run:null;if(deed&&$('act').textContent!==say(label))fill($('act'),make('button',{type:'button',class:'main-action',onclick:()=>deed?.()},mark&&icon(mark),label));paint();}
   const remember=()=>write('plan',{mode:plan.mode,quiet:plan.quiet,ground:plan.ground,measure:plan.measure,distance:plan.distance,minutes:plan.minutes,sky:plan.sky});
   const stops=()=>plan.mode==='loop'?[plan.stops[0]]:plan.stops;
   // A saved ride has no search behind it: its own first and last points are marked.
@@ -131,6 +133,7 @@ export function createPlan({map,sheet,onFollow,goTo,onWelcome,onUnblock}){
   // What was typed and not chosen yet survives when the page is drawn again.
   let drafts=[];
   function draw(){
+    wanted=null;
     if(!state.bike){action();fill(view,...firstBike());return;}
     const typed=[...view.querySelectorAll('.place input')].map(({value})=>value);drafts=typed.length===stops().length?typed.map((text,i)=>plan.stops[i]?'':text):[];
     const bike=state.bike,loop=plan.mode==='loop',byTime=plan.measure==='time',opened=new Set([...view.querySelectorAll('details[open]')].map(({dataset})=>dataset.name));
@@ -153,7 +156,7 @@ export function createPlan({map,sheet,onFollow,goTo,onWelcome,onUnblock}){
       loop&&make('div','card length',make('div','wanted',segments('Choisir par',[['distance','Distance'],['time','Durée']],plan.measure,value=>{plan.measure=value;remember();draw();}),output),range,usual),
       make('div','folds',
         fold('when','time','Départ',whenText(plan.start),opened.has('when'),
-          quick('Départs courants',[['now','Maintenant'],['next',say('Demain {0}',clock(later(1,10)))],...saturday>1?[['saturday',say('Samedi {0}',clock(later(saturday,10)))]]:[]],null,value=>go(value==='now'?soon():later(value==='next'?1:saturday,10))),make('div','field when',shown,icon('time'),when),
+          quick('Départs courants',[['now','Maintenant'],['next',say('Demain {0}',clock(later(1,10)))],...saturday>1?[['saturday',say('Samedi {0}',clock(later(saturday,10)))]]:[]],null,value=>go(value==='now'?new Date():later(value==='next'?1:saturday,10))),make('div','field when',shown,icon('time'),when),
           make('p','note','Les prévisions correspondent à cette heure. Après le calcul, l’app propose aussi les meilleurs moments.')),
         fold('roads','road','Routes',bike.kind==='e45'?QUIET[plan.quiet]:`${say(QUIET[plan.quiet])}, ${say(GROUND[plan.ground])}`,opened.has('roads'),wishes(bike,plan,(name,value)=>{plan[name]=value;remember();view.querySelector('[data-name=roads] summary small').textContent=bike.kind==='e45'?say(QUIET[plan.quiet]):`${say(QUIET[plan.quiet])}, ${say(GROUND[plan.ground])}`;})),
         fold('bike','bike','Vélo',guess?'À préciser':bike.battery?`${num(bike.battery.wh)} Wh, ${modeName(bike.mode)}`:named(bike.name).data,opened.has('bike'),
@@ -168,9 +171,11 @@ export function createPlan({map,sheet,onFollow,goTo,onWelcome,onUnblock}){
 
   // Looking for routes
   const stop=()=>{job?.abort();job=null;details?.abort();details=null;};
-  async function compute(){
-    const list=stops().filter(Boolean);
+  // The other way round counts only once it is found.
+  async function compute(reverse=false){
+    const list=stops().filter(Boolean);if(reverse)list.reverse();
     if(list.length<stops().length){toast(plan.mode==='loop'?'Choisissez un départ : cherchez un lieu ou touchez la carte.':'Il manque un lieu. Cherchez-le ou touchez la carte.');view.querySelectorAll('.place input')[stops().findIndex(stop=>!stop)]?.focus();return;}
+    if(plan.start<new Date())plan.start=new Date();
     stop();const mine=job=new AbortController(),bike=state.bike,found=[];
     // « Ma position » means nothing once saved: the ride takes the name of the place.
     const short=name=>name.replace(new RegExp('^'+say('Près de {0}','')),'');let names=list.map(({name,here})=>here?say('Ma position'):short(name));
@@ -186,6 +191,7 @@ export function createPlan({map,sheet,onFollow,goTo,onWelcome,onUnblock}){
         await planLoops(list[0],target,bike,plan,{signal:mine.signal,turn:plan.turn,onRoute(route){found.push(route);map.routes(found,0,{move:found.length===1});wait.querySelector('span').textContent=say(`${found.length} boucle${found.length>1?'s':''} trouvée${found.length>1?'s':''}, recherche en cours…`);if(enough.hidden){enough.hidden=false;wait.querySelector('span').after(enough);}}});
       }else found.push(await planRoute(list,bike,plan,{signal:mine.signal}));
       await called;if(mine.signal.aborted)return;
+      if(reverse){plan.stops=list;pins();}
       done();
     }catch(error){
       if(mine.signal.aborted)return;
@@ -207,7 +213,9 @@ export function createPlan({map,sheet,onFollow,goTo,onWelcome,onUnblock}){
     const fresh=()=>{info.result=analyse(route,bike,state.rider,info.weather,plan.start,plan.charge/100,plan.sky);};
     const settle=info.settle=()=>{fresh();if(info.read)for(let i=0;i<2;i++){info.weather=info.read(info.result.timeAt);fresh();}
       info.best=info.read?bestStarts(info.read,info.result.timeAt,info.result.seconds,Date.now(),(weather,start)=>ride(route,bike,state.rider,{hours:weather.hours,start}).seconds):null;};
-    fresh();render();legend(route);map.routes(routes,index,{emptyAt:info.result.battery?.emptyAt??null,grow});
+    // The other loops are measured once, not each time something arrives.
+    const compare=info.compare=()=>{info.others=routes.map((one,i)=>{if(i===index)return null;const {seconds}=ride(one,bike,state.rider,{hours:[],start:plan.start,charge:1});return {seconds,label:difficulty(one,bike,state.rider,seconds).label};});};
+    compare();fresh();render();legend(route);map.routes(routes,index,{emptyAt:info.result.battery?.emptyAt??null,grow});
     const step=(work,done,failed)=>{const now=work=>value=>{if(mine.signal.aborted||details!==mine)return;work(value);render();};return work.then(now(done),now(failed)).catch(error=>console.error(error));};
     const signal=mine.signal;
     if(navigator.onLine){
@@ -222,7 +230,7 @@ export function createPlan({map,sheet,onFollow,goTo,onWelcome,onUnblock}){
   // The stations are shown while their list is read: elsewhere they would hide the route.
   const close=list=>{const near=list.filter(({gap})=>gap<1200);return (near.length>2?near:list).slice(0,8);};
   const marks=()=>riding||pins(part==='infos'&&latest?.stations?close(latest.stations).map(station=>({...station,kind:'station'})):[]);
-  const again=()=>{latest.settle();render();map.routes(routes,chosen,{emptyAt:latest.result.battery?.emptyAt??null,move:false});};
+  const again=()=>{latest.compare();latest.settle();render();map.routes(routes,chosen,{emptyAt:latest.result.battery?.emptyAt??null,move:false});};
   function batteryCard(route,bike,result){
     const info=latest,known=Boolean(info.weather)||!plan.sky,waiting=!known&&!info.weatherNote;
     if(route.heights===false)return make('div','card',make('p','verdict tight',icon('warn'),'Batterie non calculée'),make('p','note','Ce tracé n’a pas d’altitudes. Sans la montée, l’estimation serait trompeuse.'));
@@ -283,9 +291,11 @@ export function createPlan({map,sheet,onFollow,goTo,onWelcome,onUnblock}){
     if(ways.ferry>0)list.push('Ce trajet prend un bateau. Vérifiez l’horaire et si les vélos sont admis. Le temps affiché ne compte pas la traversée.');
     if(ways.main>400)list.push(`Environ ${km(ways.main)} suivent une route principale sans bande cyclable connue.`);
     if(route.surfaces?.rough>.08&&['road','city'].includes(bike.type))list.push('Une partie du chemin est irrégulière pour des pneus fins.');
-    for(const {title,type,text,when} of info.closures||[])list.push([say('{0} près du trajet, {1}.',say(type),title),text,when&&say('Durée : {0}.',when)].filter(Boolean).join(' '));
+    const closed=[];for(const {title,type,text,when} of info.closures||[])closed.push([say('{0} près du trajet, {1}.',say(type),title),text,when&&say('Durée : {0}.',when)].filter(Boolean).join(' '));
     if(info.closures===false)list.push('Les fermetures officielles n’ont pas pu être lues.');
-    const shown=list.map(text=>make('p','alert',icon('warn'),make('span',null,text))),rest=shown.splice(shown.length>3?2:3);
+    // What may stop the ride comes first; the rest waits under one line.
+    list.unshift(...closed);
+    const shown=list.map(text=>make('p','alert',icon('warn'),make('span',null,text))),rest=shown.splice(Math.max(closed.length,shown.length>2?1:2));
     return rest.length?[...shown,fold('warnings','warn',say('{0} autres avertissements',rest.length),null,view.querySelector('[data-name=warnings]')?.open,rest)]:shown;
   }
   // The answer to « can I go? » before any detail.
@@ -293,8 +303,8 @@ export function createPlan({map,sheet,onFollow,goTo,onWelcome,onUnblock}){
     const {weather,weatherNote}=latest,tile=(name,mark,look,big,small)=>make('button',{type:'button',class:`tile ${look}`,onclick(){turn(name,parts());}},icon(mark),make('span',null,make('strong',null,big),make('small',null,small)));
     const left=result.battery?.left,bound=value=>Math.round(Math.min(100,Math.max(0,value)));
     return make('div','glance',
-      bike.battery&&(left?tile('battery','battery',result.battery.verdict==='ok'&&!weather&&plan.sky?'':result.battery.verdict,bound(left.high)===0?'Batterie vide':say('{0} à {1} %',bound(left.low),bound(left.high)),{ok:'La batterie suffit',tight:'Batterie juste',no:'Batterie insuffisante'}[result.battery.verdict]):tile('battery','battery','tight','Batterie','Non calculée')),
-      weather?tile('weather',sky(weather.hours[Math.floor(weather.hours.length/2)].code)[1],'',degrees(weather.hours),wet(weather.hours)):tile('weather','cloud','','Météo',weatherNote?'Non disponible':'Lecture…'));
+      bike.battery&&(left?tile('battery','battery',result.battery.verdict==='ok'&&!weather&&plan.sky?'':result.battery.verdict,bound(left.high)===0?'Batterie vide':say('{0} à {1} %',bound(left.low),bound(left.high)),result.battery.verdict==='ok'&&!weather&&plan.sky?weatherNote?'Devrait suffire, météo inconnue':'Calcul avec la météo…':{ok:'La batterie suffit',tight:'Batterie juste',no:'Batterie insuffisante'}[result.battery.verdict]):tile('battery','battery','tight','Batterie','Non calculée')),
+      weather?tile('weather',sky(wettest(weather.hours).code)[1],'',degrees(weather.hours),wet(weather.hours)):tile('weather','cloud','','Météo',weatherNote?'Non disponible':'Lecture…'));
   }
   // What is under the wheels, and with how many cars beside.
   function roadCard(route){
@@ -308,7 +318,9 @@ export function createPlan({map,sheet,onFollow,goTo,onWelcome,onUnblock}){
       make('p','note','D’après OpenStreetMap. Les souhaits guident la recherche, sans garantie.'));
   }
   const parts=()=>[state.bike?.battery&&['battery','Batterie'],['trace','Tracé'],['weather','Météo'],['infos','Infos']].filter(Boolean);
-  function turn(next,list){const at=name=>list.findIndex(([one])=>one===name),side=at(next)>=at(part)?1:-1;part=next;marks();render();turnTo(view,side);}
+  function turn(next,list){const at=name=>list.findIndex(([one])=>one===name),side=at(next)>=at(part)?1:-1;part=next;marks();render();turnTo(view,side);
+    // What was asked for comes into view, under its tabs.
+    const row=view.querySelector(':scope>.segments'),scroller=$('scroller');scroller.scrollBy({top:row.getBoundingClientRect().top-scroller.getBoundingClientRect().top-10,behavior:calmed()?'auto':'smooth'});}
   function render(){
     // A finger on the slider: the page is drawn again when it lets go.
     if(dragging)return;
@@ -325,12 +337,12 @@ export function createPlan({map,sheet,onFollow,goTo,onWelcome,onUnblock}){
     };
     view.replaceChildren(...[
       head(saved?named(saved.name):routes.length>1?'Choisissez une boucle':named(route.name),iconButton('back','Modifier la recherche',leave)),
-      routes.length>1&&make('div','choices',routes.map((one,i)=>{const hard=(i===chosen?result.difficulty:difficulty(one,bike,state.rider,ride(one,bike,state.rider,{hours:[],start:plan.start,charge:1}).seconds)).label;return make('button',{type:'button',class:'choice','aria-pressed':String(i===chosen),onclick:()=>i!==chosen&&show(i)},make('strong',null,km(one.distance)),make('small',null,`${metres(one.ascent)} de montée`),make('small',null,hard));})),
+      routes.length>1&&make('div','choices',routes.map((one,i)=>{const {seconds,label:hard}=info.others[i]??{seconds:result.seconds,label:result.difficulty.label};return make('button',{type:'button',class:'choice','aria-pressed':String(i===chosen),onclick:()=>i!==chosen&&show(i)},make('strong',null,km(one.distance)),make('small',null,duration(seconds)),make('small',null,hard));})),
       make('dl','facts',[['Distance',km(route.distance)],['Montée',route.heights===false?'Inconnue':metres(route.ascent)],['Temps',duration(result.seconds)]].map(([name,value])=>make('div',null,make('dt',null,name),roll(make('dd',null,value),name)))),
       make('p','note',say('Difficulté pour vous : {0}.',say(result.difficulty.label)),' ',say(haversine(route.points[0],route.points.at(-1))<300?'Départ {0} à {1}, retour vers {2}, sans les pauses.':'Départ {0} à {1}, arrivée vers {2}, sans les pauses.',day(plan.start),clock(plan.start),clock(end))),
-      ...warnings(route,bike),
       glance(route,bike,result),
-      deeds(['save',saved?'Enregistrée':'Enregistrer',save,{'aria-pressed':String(Boolean(saved))}],saved&&['edit','Renommer',rename],['share','Exporter',exportGpx],!saved&&(plan.mode==='loop'?['loop','Autres boucles',()=>{plan.turn=(plan.turn+40)%120;compute();}]:stops().every(Boolean)&&['swap','Inverser',()=>{plan.stops.reverse();compute();}])),
+      ...warnings(route,bike),
+      deeds(['save',saved?'Enregistrée':'Enregistrer',save,{'aria-pressed':String(Boolean(saved))}],saved&&['edit','Renommer',rename],['share','Exporter',exportGpx],!saved&&(plan.mode==='loop'?['loop','Autres boucles',()=>{plan.turn=(plan.turn+40)%120;compute();}]:stops().every(Boolean)&&['swap','Inverser',()=>compute(true)])),
       segments('Détails de la balade',list,part,value=>turn(value,list)),
       ...PARTS[part](),
     ].flat(2).filter(Boolean));
@@ -371,5 +383,5 @@ export function createPlan({map,sheet,onFollow,goTo,onWelcome,onUnblock}){
     wish(distance){stop();if(routes.length)leave();plan.mode='loop';plan.measure='distance';plan.distance=Math.min(120,Math.max(5,Math.round(distance/1000)));remember();draw();},
     openSaved(entry){plan.start=soon();plan.stops=[null,null];map.pins([]);goTo('plan');open([{...entry.route,name:entry.name}],{from:entry});},
     async official(spot,span){try{const list=await officialAt(spot,span);if(list.length)toast(list.slice(0,2).map(({number,title})=>(number?`Route ${number} : `:'')+title).join(' / '));return list.length>0;}catch{return false;}},
-    refresh(){const now=new Date();if(plan.start<now&&!routes.length&&!job){plan.start=soon();draw();}}};
+    refresh(){const now=new Date();if(now-plan.start>9e5&&!routes.length&&!job){plan.start=soon();draw();}}};
 }

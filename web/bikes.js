@@ -53,6 +53,7 @@ export function createBikes({onAdd,onRides}){
       bike=state.bikes[at]=cleanBike({...bike,...values});keep();again?edit(bike):tell();
     };
     const tell=()=>{
+      const weight=view.querySelector('[data-name=more] summary small');if(weight)weight.textContent=`${num(bike.weight)} kg`;
       const far=reach(bike,state.rider,{climbPerKm:10,temp:15});
       range.replaceChildren(...far?[make('h3',null,'Autonomie estimée'),make('p','reach',`${Math.round(far.low)} à ${Math.round(far.high)} km`),make('p','note',say('En mode {0}, à 15 °C, avec 10 m de montée par km. Chaque balade a son propre calcul.',modeName(bike.mode)),Math.abs(bike.factor-1)>.02&&' '+say('Ajustée selon vos sorties.'))]:[]);range.hidden=!far;
     };

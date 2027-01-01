@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readHour,waysOf} from '../web/services.js';
+import {readHour,falling,waysOf} from '../web/services.js';
 import {ride,windOn,timesOf} from '../web/energy.js';
 const time=[0,3600,7200],two=(name,a,b)=>({[name+'_meteoswiss_icon_seamless']:a,[name+'_best_match']:b});
 const hourly={time,...two('temperature_2m',[10,20,null],[0,0,8]),...two('wind_speed_10m',[10,10,null],[50,50,50]),...two('wind_direction_10m',[350,10,null],[90,90,90]),...two('precipitation',[0,2,null],[9,9,9])};
@@ -37,4 +37,8 @@ test('a ride under way can be stored, whatever the analysis holds',async()=>{
   const whole={...route,ascent:0,descent:0},result=analyse(whole,bike,rider,{hours:hours(0)},new Date(0));
   const kept=structuredClone(snapshot({route:whole,bike,name:'x',began:1,tracker:createTracker(whole),latest:()=>result}));
   assert.equal(kept.result.seconds,result.seconds);assert.ok(kept.result.battery.likely>0);
+});
+
+test('snow announced above three degrees is shown as rain',()=>{
+  assert.deepEqual([falling(73,6),falling(85,4),falling(73,1),falling(86,3),falling(95,8)],[61,80,73,86,95]);
 });

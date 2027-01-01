@@ -23,7 +23,10 @@
   if(self!==top)root.hidden=true;
   // Until someone chooses, the language is the first one of the device that the page speaks.
   const language=()=>settings.lang!=='auto'?settings.lang:(navigator.languages??[navigator.language]).map(name=>String(name).toLowerCase().replace(/^gsw/,'de').slice(0,2)).find(name=>choices.lang.includes(name))??'en';
-  if(language()!=='fr')root.classList.add('translating');
+  if(language()!=='fr'){
+    root.classList.add('translating');
+    const early=document.createElement('link');early.rel='modulepreload';early.href='words.js';document.head.append(early);
+  }
   window.bikeviewSettings={language,get:name=>settings[name],set(name,value){
     if(!choices[name]?.includes(value))return;
     const other=settings[name]!==value;settings[name]=value;apply();

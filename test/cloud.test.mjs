@@ -32,3 +32,8 @@ test('the rules open nothing but the records of a confirmed person',async()=>{
   assert.match(rules,/email_verified == true/);assert.doesNotMatch(rules,/if true|allow read|allow write/);
   for(const [,when] of rules.matchAll(/allow [\w, ]+: if ([^;]+);/g))assert.match(when,/^owner\(uid\)/);
 });
+test('two devices change different things of one bike: both changes stay',()=>{
+  const bike={id:'b1',name:'Vélo',kind:'e25',type:'trekking',weight:24,factor:1,system:'other',drive:null,battery:{wh:500,model:null,health:1,extra:0},motor:'mid',mode:'tour'},set=one=>({me:{},rider:{},bikes:[one],chosen:'b1',plan:{},days:3,settings:{}});
+  const [next]=merge(set(bike),set({...bike,weight:28,battery:{...bike.battery,health:.8}}),set({...bike,name:'Le rouge',battery:{...bike.battery,wh:600}})).bikes;
+  assert.deepEqual([next.name,next.weight,next.battery.wh,next.battery.health],['Le rouge',28,600,.8]);
+});

@@ -34,8 +34,14 @@ export function createFollow({map,sheet,onEnd}){
   });
   addEventListener('pagehide',()=>hold());
   async function hold(){
-    if(!trip)return true;trip.saved=Date.now();
-    try{await holdTrip(snapshot(trip));return true;}catch(error){console.error(error);return false;}
+    const mine=trip;if(!mine)return true;mine.saved=Date.now();
+    try{await holdTrip(snapshot(mine));mine.unsaved=false;return true;}
+    catch(error){
+      console.error(error);
+      // Said once, so that the rider knows before the phone closes the page.
+      if(trip===mine&&!document.hidden&&!mine.unsaved){mine.unsaved=true;toast('L’appareil refuse de garder la balade en cours.',{label:'Réessayer',run(){mine.unsaved=false;hold();}});}
+      return false;
+    }
   }
   function listen(){
     if(trip.watch!==undefined)navigator.geolocation.clearWatch(trip.watch);
@@ -56,8 +62,10 @@ export function createFollow({map,sheet,onEnd}){
     return ui;
   }
   const near=()=>{trip.centred=true;if(trip.last)map.centre(trip.last,15.5);};
-  const look=()=>trip.ui.view.replaceChildren(icon(trip.centred?'way':'here'),make('span',null,trip.centred?'Tout voir':'Me suivre'));
-  const fit=()=>map.pad({left:40,right:84,top:60,bottom:box.offsetHeight+40});
+  const look=()=>{const {ui,centred}=trip;if(ui.centred===centred)return;ui.centred=centred;ui.view.replaceChildren(icon(centred?'way':'here'),make('span',null,centred?'Tout voir':'Me suivre'));};
+  // The card stands under the map on a phone held upright, beside it otherwise.
+  const fit=()=>{if(trip)map.pad(sheet.stop()==='side'?{left:box.offsetLeft+box.offsetWidth+16,right:84,top:60,bottom:40}:{left:40,right:84,top:60,bottom:box.offsetHeight+40});};
+  if(globalThis.ResizeObserver)new ResizeObserver(fit).observe(box);addEventListener('resize',fit);
   // A new line from where the rider is: to the end by the same places, or straight back to the start.
   async function again(back){
     const now=trip;if(!now||now.busy)return;
@@ -65,7 +73,7 @@ export function createFollow({map,sheet,onEnd}){
     if(!navigator.onLine){toast('Pas de connexion. Suivez le tracé ou les panneaux.');return;}
     const {route,tracker}=now,home=now.before?.home??route.points[0];
     if(!await ask(back?'Rentrer au départ ?':'Recalculer le trajet ?',back?'L’app cherche un chemin direct depuis votre position jusqu’au point de départ.':'L’app cherche un nouveau chemin depuis votre position jusqu’à l’arrivée.',back?'Rentrer':'Recalculer')||trip!==now)return;
-    now.busy=true;now.trail=null;now.ui.tools.classList.add('busy');toast('Recherche d’un chemin…');
+    now.busy=true;now.trail=null;const ways=[...now.ui.tools.children].slice(1,3);for(const button of ways)button.disabled=true;toast('Recherche d’un chemin…');
     try{
       // Just out of the pocket, the last known place may be kilometres behind.
       const spot=Date.now()-place.last?.time<15000?place.last:await find({fresh:true});if(trip!==now)return;
@@ -83,7 +91,7 @@ export function createFollow({map,sheet,onEnd}){
       map.routes([fresh],0,{move:false});map.pins([{...fresh.points[0],kind:'start',label:'A',name:'Nouveau départ'},{...fresh.points.at(-1),kind:'end',label:'B',name:'Arrivée'}]);legend(fresh);
       facts();draw('straight','Nouveau trajet',say('{0} jusqu’à l’arrivée.',km(fresh.distance)));near();look();fit();hold();
     }catch(error){if(trip===now)toast(error.code>0&&error.code<4?'Position introuvable. Réessayez dehors.':error.name==='TimeoutError'||error.name==='AbortError'?'Le service ne répond pas. Réessayez.':error.message);}
-    finally{now.busy=false;now.trail=null;now.ui.tools.classList.remove('busy');}
+    finally{now.busy=false;now.trail=null;for(const button of ways)button.disabled=false;}
   }
   // A stretch of the line, cut where the rider is and not at the next drawn point.
   const part=(points,from,to)=>to>from?[pointAt(points,from),...points.filter(({dist})=>dist>from&&dist<to),pointAt(points,to)]:[];
@@ -135,7 +143,10 @@ export function createFollow({map,sheet,onEnd}){
   function tell(text){text=say(text);trip.ui.live.textContent=text;speak(text);}
   function warn(text){buzz([200,100,200]);tell(text);}
   function draw(mark,big,text,{away=false}={}){
-    const {ui}=trip,set=(element,value)=>{if(element.textContent!==value)element.textContent=value;};
+    const {ui}=trip;
+    // Without a sure place, the turns to come would be a guess.
+    if(away||['here','flag','cat'].includes(mark))ui.then.hidden=true;
+    const set=(element,value)=>{if(element.textContent!==value)element.textContent=value;};
     box.classList.toggle('away',away);set(ui.big,say(big).replace(' !','\u00a0!'));set(ui.text,say(text));
     // A trouble is read aloud once, when it starts.
     if(mark==='warn'&&mark!==trip.mark)ui.live.textContent=`${say(big)}. ${say(text)}`;

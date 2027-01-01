@@ -1,8 +1,7 @@
 // The language of the page. The code is written in French, and words.js holds the same texts in German, Italian and English.
-import {words} from './words.js';
 
 const LANGUAGES=['fr','de','it','en'],LOCALES=['fr-CH','de-CH','it-CH','en-GB'];
-let at=0,table=new Map();
+let at=0,table=new Map(),words=null;
 export const language=()=>LANGUAGES[at];
 export const locale=()=>LOCALES[at];
 const NUMBER=/\d(?:[\d’'.,:\u00a0\u202f]*\d)?/g;
@@ -48,11 +47,16 @@ function collect(){
     else for(const name of ['aria-label','title'])if(node.hasAttribute(name))places.push({node,name,source:node.getAttribute(name)});
   }
 }
-export function setLanguage(code){
-  at=Math.max(0,LANGUAGES.indexOf(code));const rows=at?words.map(row=>[row[0],row[at]]):[];table=new Map([...rows.map(spread).filter(Boolean),...rows]);
+// French needs no table: the others fetch it once.
+let asked=0;
+export async function setLanguage(code){
+  const mine=++asked,next=Math.max(0,LANGUAGES.indexOf(code));
+  if(next&&!words)({words}=await import('./words.js'));
+  if(mine!==asked)return;
+  at=next;const rows=at?words.map(row=>[row[0],row[at]]):[];table=new Map([...rows.map(spread).filter(Boolean),...rows]);
   if(!globalThis.document?.body)return;
   if(!places)collect();
   for(const {node,name,source} of places)if(name)node.setAttribute(name,say(source));else node.data=say(source);
   const root=document.documentElement;root.lang=code;document.title=say('BikeView : balades à vélo en Suisse');root.classList.remove('translating');
 }
-if(globalThis.document?.body)setLanguage(window.bikeviewSettings.language());
+if(globalThis.document?.body)await setLanguage(window.bikeviewSettings.language());

@@ -1,4 +1,5 @@
 // The windows of the optional account: create it, sign in, confirm the address, a new password, leave or delete.
+import {get} from './store.js';
 import {make,fill,icon,iconButton,segments,field,opener,toast,ask} from './dom.js';
 import {file} from './motion.js';
 import {say,locale} from './lang.js';
@@ -101,6 +102,8 @@ const PAGES={
   },{back:'home',danger:true}),
 };
 async function leave(){
+  // The ride under way is only on this device: it is finished first.
+  if(await get('trip','now').catch(()=>null)){toast('Terminez la balade en cours avant de vous déconnecter.');return;}
   if(!await signOut()){
     if(!await ask('Se déconnecter quand même ?','Des changements ne sont pas encore sauvegardés en ligne. Ils seront perdus.','Me déconnecter'))return;
     await signOut(true);

@@ -39,7 +39,7 @@ const told=()=>dispatchEvent(new Event('localchange'));
 async function alter(tables,work){
   const base=await open();
   await new Promise((done,fail)=>{
-    const change=base.transaction([...new Set([...tables,'sync'])],'readwrite');work(change);
+    const change=base.transaction([...new Set([...tables,'sync'])],'readwrite');try{work(change);}catch(error){change.abort();fail(error);return;}
     change.oncomplete=()=>done();change.onerror=change.onabort=()=>fail(change.error??Error('Storage refused'));
   });
 }
@@ -61,7 +61,7 @@ export async function add(tables){
   const names=Object.keys(tables),base=await open();let added=0,known=0;
   return new Promise((done,fail)=>{
     const change=base.transaction([...names,'sync'],'readwrite');
-    for(const name of names)for(const entry of tables[name]){const store=change.objectStore(name);store.getKey(entry.id).onsuccess=({target})=>{if(target.result!==undefined){known++;return;}added++;store.put(entry);note(change,name,entry.id);};}
+    try{for(const name of names){const seen=new Set();for(const entry of tables[name]){if(seen.has(entry.id)){known++;continue;}seen.add(entry.id);const store=change.objectStore(name);store.getKey(entry.id).onsuccess=({target})=>{if(target.result!==undefined){known++;return;}added++;store.put(entry);note(change,name,entry.id);};}}}catch(error){change.abort();fail(error);return;}
     change.oncomplete=()=>{done({added,known});told();};change.onerror=change.onabort=()=>fail(change.error??Error('Storage refused'));
   });
 }

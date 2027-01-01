@@ -9,7 +9,7 @@ const base=()=>window.bikeviewSettings.get('base');
 const HOSTS=['https://vectortiles.geo.admin.ch/','https://vectortiles0.geo.admin.ch/','https://vectortiles1.geo.admin.ch/','https://vectortiles2.geo.admin.ch/','https://vectortiles3.geo.admin.ch/','https://vectortiles4.geo.admin.ch/','https://wmts.geo.admin.ch/'];
 const SWISS=[[5.95,45.82],[10.5,47.81]];
 // One hue that deepens with the climb. Flat ground and descents stay neutral.
-export const SLOPES=[{from:-Infinity,label:'Moins de 3 % ou descente',light:'#4d6475',dark:'#a9bccb'},{from:3,label:'3 à 6 %',light:'#e88a1c',dark:'#c56a22'},{from:6,label:'6 à 10 %',light:'#bd5408',dark:'#f29a4b'},{from:10,label:'10 % et plus',light:'#742c04',dark:'#ffd7a8'}];
+export const SLOPES=[{from:-Infinity,label:'Moins de 3 %',light:'#4d6475',dark:'#a9bccb'},{from:3,label:'3 à 6 %',light:'#e88a1c',dark:'#c56a22'},{from:6,label:'6 à 10 %',light:'#bd5408',dark:'#f29a4b'},{from:10,label:'10 % et plus',light:'#742c04',dark:'#ffd7a8'}];
 export const slopeClass=percent=>SLOPES.findLastIndex(({from})=>percent>=from);
 // What is under the wheels: three hues told apart by everyone, and a broken line wherever it is not sealed.
 export const GROUNDS={paved:{label:'Goudronné',light:'#1a5fb4',dark:'#3d86dd'},gravel:{label:'Gravier',light:'#12a085',dark:'#1fb894'},rough:{label:'Terre, herbe ou pavés',light:'#a01f73',dark:'#c9408f'},unknown:{label:'Non renseigné',light:'#6b7780',dark:'#93a1ab'}};
@@ -90,6 +90,8 @@ export async function createMap({onPick,onMove,onTrouble}){
   let turn=0;
   async function restyle(){const mine=++turn;try{const next=await style();if(mine===turn){ready=false;map.setStyle(next,{diff:false});}}catch{if(mine===turn)onTrouble();}}
   addEventListener('themechange',restyle);addEventListener('basechange',restyle);restyle();
+  // Opened without a network, the map comes as soon as there is one.
+  addEventListener('online',()=>{if(!official[base()])restyle();});
   // The wheel and the buttons only set where the zoom goes. A spring without bounce takes the map there, as in RailView:
   // it starts softly, and another turn or tap goes on at the speed the map already has.
   let going=null;

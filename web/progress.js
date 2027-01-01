@@ -35,7 +35,7 @@ export function createProgress({onPlan}){
       make('div','section',make('h3',null,'Mieux rouler'),TIPS.map(([name,text])=>make('details',null,make('summary',null,name),make('div',null,make('p','note',text))))),
     ]};
     steady(view,()=>view.replaceChildren(...[
-      head('Progresser'),
+      head('Progrès'),
       segments('Rubrique',[['week','Ma semaine'],['exercises','Exercices'],['tips','Conseils']],part,value=>{const side=NAMES.indexOf(value)>NAMES.indexOf(part)?1:-1;part=value;draw().then(()=>turnTo(view,side));}),
       ...PARTS[part](),
       make('p','note','Ces conseils sont généraux. En cas de douleur, de maladie ou de longue pause, demandez l’avis d’un médecin avant de reprendre.'),

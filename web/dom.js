@@ -1,4 +1,5 @@
 // Small helpers to build the page without any HTML text.
+import {GLYPHS} from './icons.js';
 import {say,language,locale} from './lang.js';
 export const $=id=>document.getElementById(id);
 
@@ -22,26 +23,25 @@ export function make(tag,props,...children){
 const GIVEN=new Set(['Mon vélo','Mon vélo électrique','Mon vélo 45','Balade','Balade importée']);
 export const named=name=>document.createTextNode(GIVEN.has(name)?say(name):name);
 
+// Arrows and signs stay plain strokes: they are read at a glance on the road.
 const ICONS={
-  gear:['M12 8.800a3.200 3.200 0 1 0 0 6.400 3.200 3.200 0 0 0 0-6.400z','M10.100 3h3.800l.6 2.700 1.700 1 2.600-.9 1.900 3.300-2 1.900v2l2 1.900-1.900 3.300-2.600-.9-1.700 1-.6 2.700h-3.800l-.6-2.700-1.700-1-2.600.9-1.900-3.300 2-1.900v-2l-2-1.900 1.900-3.300 2.600.9 1.700-1z'],help:['M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z','M9.800 10a2.200 2.200 0 1 1 3.200 2c-.7.400-1 .8-1 1.500M12 16.200v.1'],
-  globe:['M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z','M4 12h16M12 4q-7 8 0 16 7-8 0-16'],look:['M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z','M12 4v16M12 8h5M12 12h7M12 16h5'],lock:['M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3'],info:['M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z','M12 11v5M12 8v.1'],folder:['M4 7h6l2 2.500h8V19H4z'],motor:['M13 3 6 13h5l-1 8 8-11h-5z'],road:['M8 4 4 20M16 4l4 16M12 5v2.500M12 11v3M12 17.500v2.500'],scale:['M5 8h14l1.500 12h-17zM9 8a3 3 0 1 1 6 0'],
-  leave:['M13 4H6v16h7','M11 12h9M16.500 8.500 20 12l-3.500 3.500'],close:['M6 6l12 12M18 6 6 18'],back:['M15 5l-7 7 7 7'],next:['M9 5l7 7-7 7'],plus:['M12 5v14M5 12h14'],minus:['M5 12h14'],
-  loop:['M19 12a7 7 0 1 1-2.2-5.1','M17 3v4h-4'],way:['M6 19a2 2 0 1 0 0-.1M18 5a2 2 0 1 0 0-.1','M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7'],
-  here:['M20 4 4 11l7 2 2 7z'],edit:['M5 19l1-4L16.500 4.500l3 3L9 18z','M14 7l3 3'],swap:['M8 4v15M4.500 15.500 8 19l3.500-3.500','M16 20V5M12.500 8.500 16 5l3.500 3.500'],sos:['M12 3 5 6v5.500c0 4.500 3 7.500 7 9.500 4-2 7-5 7-9.500V6z','M12 8.500v6M9 11.500h6'],phone:['M7 4h3l1.500 4-2 1.500a11 11 0 0 0 5 5l1.500-2 4 1.500v3a2 2 0 0 1-2 2A14 14 0 0 1 5 6a2 2 0 0 1 2-2z'],copy:['M9 9h10v11H9z','M5 15V4h10'],home:['M4 11.500 12 4l8 7.500','M6.500 9.500V20h11V9.500M10.500 20v-5.500h3V20'],pin:['M12 21s-6.500-6-6.500-11a6.500 6.500 0 0 1 13 0c0 5-6.500 11-6.500 11z','M12 8a2.200 2.200 0 1 0 0 4.400A2.200 2.200 0 0 0 12 8z'],install:['M12 4v11M8 11l4 4 4-4','M5 16v4h14v-4'],legs:['M4 15h3l2-8 4 12 2.500-7H20'],search:['M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15.5 15.5 20 20'],
-  battery:['M4 8h14v8H4zM20.5 11v2','M7 11v2M10 11v2'],climb:['M3 18l6-9 4 5 3-4 5 8z'],time:['M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z','M12 8v4l3 2'],
-  save:['M7 4h10v16l-5-4-5 4z'],share:['M12 15V4M8 8l4-4 4 4','M5 13v6h14v-6'],trash:['M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13'],
-  bike:['M6 13a3.7 3.7 0 1 0 0 7.4A3.7 3.7 0 0 0 6 13zM18 13a3.7 3.7 0 1 0 0 7.4 3.7 3.7 0 0 0 0-7.4z','M6 16.7 9.5 9h6l2.5 7.7M9.5 9l3 7.7H6M12.500 16.700 15.500 9 14.500 6H17M8 6.500h3'],
-  rain:['M7 14a4 4 0 0 1 .5-8 5 5 0 0 1 9.300 1.500A3.300 3.300 0 0 1 17 14z','M8 17l-1 3M12 17l-1 3M16 17l-1 3'],sun:['M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z','M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M18.700 5.300l-1.400 1.400M6.700 17.300l-1.400 1.400'],
-  cloud:['M7 18a4.500 4.500 0 0 1 .5-9 5.500 5.500 0 0 1 10.300 1.700A3.700 3.700 0 0 1 17.500 18z'],snow:['M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9'],storm:['M13 3 6 13h5l-1 8 8-11h-5z'],wind:['M3 9h11a2.500 2.500 0 1 0-2.500-2.500M3 14h15a2.500 2.500 0 1 1-2.500 2.500'],
-  wear:['M8 4 3.500 7l2 4L8 10v10h8V10l2.500 1 2-4L16 4a4 4 0 0 1-8 0z'],warn:['M12 4 2.500 20h19z','M12 10v5M12 17.500v.1'],train:['M7 4h10v12H7zM7 11h10M9 20l1.500-4M15 20l-1.500-4'],
-  camera:['M4 8h4l1.500-2.500h5L16 8h4v11H4z','M12 10.500a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'],play:['M8 5l11 7-11 7z'],pause:['M8 5v14M16 5v14'],check:['M5 12.500 10 17.500 19 7'],book:['M6 4h12v16H6zM9 8h6M9 12h6'],
-  left:['M19 20v-7a4 4 0 0 0-4-4H5M9.500 4.500 5 9l4.500 4.500'],right:['M5 20v-7a4 4 0 0 1 4-4h10M14.500 4.500 19 9l-4.500 4.500'],straight:['M12 21V4M6.500 9.500 12 4l5.500 5.500'],turn:['M17 20V9a5 5 0 0 0-10 0v8M3.500 13.500 7 17l3.500-3.500'],round:['M12 21v-5M12 6a5 5 0 1 0 0 10 5 5 0 0 0 0-10z','M17 11l3-3M12 6l2.500-2.500'],flag:['M6 21V4h12l-2.500 4.500L18 13H6'],heart:['M12 20S4 15 4 9.300A4.300 4.300 0 0 1 12 7a4.300 4.300 0 0 1 8 2.300C20 15 12 20 12 20z'],
+  close:['M6 6l12 12M18 6 6 18'],
+  back:['M15 5l-7 7 7 7'],
+  next:['M9 5l7 7-7 7'],
+  plus:['M12 5v14M5 12h14'],
+  minus:['M5 12h14'],
+  check:['M5 12.500 10 17.500 19 7'],
+  left:['M19 20v-7a4 4 0 0 0-4-4H5M9.500 4.500 5 9l4.500 4.500'],
+  right:['M5 20v-7a4 4 0 0 1 4-4h10M14.500 4.500 19 9l-4.500 4.500'],
+  straight:['M12 21V4M6.500 9.500 12 4l5.500 5.500'],
+  turn:['M17 20V9a5 5 0 0 0-10 0v8M3.500 13.500 7 17l3.500-3.500'],
+  round:['M12 21v-5M12 6a5 5 0 1 0 0 10 5 5 0 0 0 0-10z','M17 11l3-3M12 6l2.500-2.500'],
 };
 export function icon(name){
-  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
-  svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
-  for(const d of ICONS[name]??[]){const path=document.createElementNS(ns,'path');path.setAttribute('d',d);svg.append(path);}
-  return svg;
+  const glyph=GLYPHS[name],picture=svg('svg',{viewBox:glyph?'0 0 256 256':'0 0 24 24','aria-hidden':'true',...glyph&&{class:'glyph i-'+name}});
+  if(glyph)picture.append(svg('path',{class:'soft',d:glyph[0]}),svg('path',{d:glyph[1]}));
+  else picture.append(...(ICONS[name]??[]).map(d=>svg('path',{d})));
+  return picture;
 }
 export function svg(tag,props={},...children){
   const element=document.createElementNS('http://www.w3.org/2000/svg',tag);

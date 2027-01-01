@@ -17,14 +17,14 @@ test('each French key occurs once with three complete translations',()=>{
       assert.doesNotMatch(text,/[ßẞ']/);
       assert.deepEqual(placeholders(text),placeholders(row[0]),text);
     }
-    if(['Balade','Mes balades','Progresser','Profil'].includes(row[0])){
+    if(['Balade','Mes balades','Progrès','Profil'].includes(row[0])){
       for(const text of row)assert.ok(text.length<=12,text);
     }
   }
 });
 
-test('every French text in the code is known in the other languages',t=>{
-  t.after(()=>setLanguage('fr'));setLanguage('de');
+test('every French text in the code is known in the other languages',async t=>{
+  t.after(()=>setLanguage('fr'));await setLanguage('de');
   const web=new URL('../web/',import.meta.url),internal=/^(Tracés séparés|Position inconnue|Point illisible|Point hors de la zone suisse|Trajet sans distance|Il faut entre|Fichier GPX illisible|Trop de points|\s*m de montée|Données de trajet incomplètes|Capacité de batterie inconnue|Serrez|Français$)|[<>=]|\$\{/,missing=[];
   for(const name of readdirSync(web).filter(name=>name.endsWith('.js')&&!/^(words|lang|border-data)\.js$/.test(name))){
     const code=readFileSync(new URL(name,web),'utf8').replace(/^\s*\/\/.*$/gm,'');
@@ -33,10 +33,10 @@ test('every French text in the code is known in the other languages',t=>{
   assert.deepEqual(missing,[]);
 });
 
-test('sentences built with values are known whole',t=>{
+test('sentences built with values are known whole',async t=>{
   t.after(()=>setLanguage('fr'));
   for(const code of ['de','it','en']){
-    setLanguage(code);
+    await setLanguage(code);
     for(const text of ['Il resterait entre 60 et 72 % à l’arrivée, en partant avec 100 %.','Au km 0.2, à 0.3 km du trajet','Environ 2.4 km suivent une route principale sans bande cyclable connue.','Samedi. Balade à allure confortable.','En mode Tour+, à 15 °C, avec 10 m de montée par km. Chaque balade a son propre calcul.']){
       const told=text.startsWith('En mode')?say('En mode {0}, à 15 °C, avec 10 m de montée par km. Chaque balade a son propre calcul.','Tour+'):say(text);
       assert.doesNotMatch(told,/resterait|trajet|suivent|Samedi|Chaque|\{\d\}/,told);
@@ -64,9 +64,9 @@ const wind=[
 const turns=['puis tournez à gauche','dann links abbiegen','poi svoltate a sinistra','then turn left'];
 
 for(const [i,code] of ['fr','de','it','en'].entries()){
-  test(`say in ${code}`,t=>{
+  test(`say in ${code}`,async t=>{
     t.after(()=>setLanguage('fr'));
-    setLanguage(code);
+    await setLanguage(code);
     // In French the signs are tied to their word, so that none starts a line.
     const loose=text=>text.replaceAll('\u00a0',' ');
     for(const row of examples)assert.equal(loose(say(row[0])),row[i]);

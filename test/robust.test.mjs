@@ -21,5 +21,5 @@ test('a damaged place under way is left out, a good one is kept',()=>{
 });
 test('every module is announced in the page, so that a slow network loads them together',async()=>{
   const html=await readFile(new URL('../web/index.html',import.meta.url),'utf8');
-  for(const name of await readdir(new URL('../web/',import.meta.url)))if(name.endsWith('.js')&&!['app.js','sw.js','theme.js'].includes(name))assert.ok(html.includes(`rel="modulepreload" href="${name}"`),name);
+  for(const name of await readdir(new URL('../web/',import.meta.url)))if(name.endsWith('.js')&&!['app.js','sw.js','theme.js','words.js'].includes(name))assert.ok(html.includes(`rel="modulepreload" href="${name}"`),name);
 });

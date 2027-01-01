@@ -43,15 +43,17 @@ function keep(uid,email,idToken,refresh){
 let renewing=null;
 function token(fresh=false){
   const account=cloud.account;if(!account?.refresh)throw new Refused('SIGNED_OUT');
+  // Another window may have signed in again meanwhile: its newer pass is never touched.
+  const current=()=>cloud.account?.uid===account.uid&&cloud.account.refresh===account.refresh;
   if(!fresh&&pass?.uid===account.uid&&pass.until>Date.now())return pass.token;
   return renewing??=(async()=>{
     try{
       const answer=await ask(`${TOKEN}?key=${KEY}`,{body:`grant_type=refresh_token&refresh_token=${encodeURIComponent(account.refresh)}`});
-      if(cloud.account?.uid!==account.uid)throw new Refused('SIGNED_OUT');
+      if(!current())throw new Refused(cloud.account?.uid===account.uid?'BUSY':'SIGNED_OUT');
       keep(account.uid,account.email,answer.id_token,answer.refresh_token);return pass.token;
     }catch(error){
       // A new password, or an account that is gone, ends the session. The records stay on the device.
-      if(/^(TOKEN_EXPIRED|USER_|INVALID_REFRESH_TOKEN|INVALID_GRANT_TYPE)/.test(error.code)&&cloud.account?.uid===account.uid){pass=null;write('account',{...cloud.account,refresh:null});tell('lost');}
+      if(/^(TOKEN_EXPIRED|USER_|INVALID_REFRESH_TOKEN|INVALID_GRANT_TYPE)/.test(error.code)&&current()){pass=null;write('account',{...cloud.account,refresh:null});tell('lost');}
       throw error;
     }finally{renewing=null;}
   })();
@@ -110,7 +112,8 @@ const toBytes=text=>Uint8Array.from(atob(text.replace(/-/g,'+').replace(/_/g,'/'
 const light=ride=>({...ride,route:{...ride.route,points:ride.route.points.map(({lon,lat,ele,dist})=>[+lon.toFixed(6),+lat.toFixed(6),+ele.toFixed(1),+dist.toFixed(1)])}});
 const full=ride=>({...ride,route:{...ride?.route,points:ride?.route?.points?.map?.(point=>Array.isArray(point)?{lon:point[0],lat:point[1],ele:point[2],dist:point[3]}:point)}});
 // Two points so close that they would become one: the ride then travels as it is.
-const safe=ride=>{const slim=light(ride),turns=one=>cleanRide(one)?.route.turns.length;return turns(full(slim))===turns(ride)?slim:ride;};
+// A ride that could not be read back is not sent: it stays here, and the page says so.
+const safe=ride=>{const slim=light(ride),turns=one=>cleanRide(one)?.route.turns.length,own=turns(ride);if(own===undefined)throw Error('Damaged ride');return turns(full(slim))===own?slim:ride;};
 async function photoOf(blob){
   if(blob.size<=LIMIT*.8)return new Uint8Array(await blob.arrayBuffer());
   const picture=await createImageBitmap(blob),scale=Math.min(1,1000/Math.max(picture.width,picture.height)),canvas=Object.assign(document.createElement('canvas'),{width:Math.round(picture.width*scale),height:Math.round(picture.height*scale)});
@@ -142,7 +145,11 @@ export function merge(base,mine,theirs){
     // Deleted on one side: it goes, unless the other side changed it since.
     if(!a){if(!old||!same(old,b))bikes.push(b);}
     else if(!b){if(!old||!same(old,a))bikes.push(a);}
-    else bikes.push(old&&!same(old,a)?a:b);
+    // A name changed here and a weight changed there are both kept.
+    else if(old&&(!same(old.kind,a.kind)||!same(old.system,a.system)))bikes.push(a);
+    else if(old&&(!same(old.kind,b.kind)||!same(old.system,b.system)))bikes.push(b);
+    else if(old){const join=(was,here,there)=>Object.fromEntries(Object.keys(here).map(key=>[key,same(was?.[key],here[key])?there[key]:here[key]]));const bike=join(old,a,b);if(old.battery&&a.battery&&b.battery)bike.battery=join(old.battery,a.battery,b.battery);bikes.push(bike);}
+    else bikes.push(b);
   }
   const me=fields('me');if(!base)for(const key of ['name','bio'])me[key]=theirs.me?.[key]||mine.me?.[key]||'';
   return {me,rider:fields('rider'),bikes,chosen:pick(base?.chosen,mine.chosen,theirs.chosen),plan:fields('plan'),days:pick(base?.days,mine.days,theirs.days),settings:fields('settings')};

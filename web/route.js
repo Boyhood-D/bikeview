@@ -122,6 +122,7 @@ function makePoints(coords,length) {
   if (Number.isFinite(length) && length>0) {
     for (const p of points) p.dist=p.dist/dist*length
   }
+  if (points.at(-1).dist>2e6) throw Error('Trop de points GPX')
   const result=smooth(points)
   // Without heights there is no honest answer about climbs or battery.
   result.heights=heights
