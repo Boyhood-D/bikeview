@@ -1,6 +1,6 @@
 // Puts the map, the panel and the pages together.
 import {$,policy,toast} from './dom.js';
-import {state,read} from './store.js';
+import {state,read,write} from './store.js';
 import {createMap} from './map.js';
 import {createSheet} from './sheet.js';
 import {createPlan} from './plan.js';
@@ -10,16 +10,15 @@ import {createProgress} from './progress.js';
 import {createFollow} from './follow.js';
 import {createSettings} from './settings.js';
 import {createWelcome} from './welcome.js';
-import {legend} from './legend.js';
+import {legend,relegend} from './legend.js';
 import {place,find,opening} from './place.js';
 import {unblock,emergency} from './help.js';
-import {swap} from './motion.js';
+import {swap,unasked} from './motion.js';
 import {say,language,setLanguage} from './lang.js';
 import {begin} from './cloud.js';
-import {relegend} from './legend.js';
 
 const settings=window.bikeviewSettings,status=(text='')=>{$('status').textContent=say(text);$('status').hidden=!text;};
-let pages=null,follow=null,tab='plan',before='plan';
+let pages=null,follow=null,tab='plan';
 
 const map=await createMap({
   async onPick(spot,{route,span}){
@@ -35,7 +34,6 @@ const sheet=createSheet({onChange:room=>map.pad(room)});
 const ORDER=['plan','rides','progress','bikes','settings'],tabs=document.querySelector('.tabs');
 function goTo(next,id){
   const from=$('view-'+tab),to=$('view-'+next),same=next===tab,side=ORDER.indexOf(next)>=ORDER.indexOf(tab)?1:-1;
-  if(next!=='settings')before=next;
   const change=()=>{
     for(const view of document.querySelectorAll('.view:not(.gone)'))view.hidden=view!==to;
     if(next==='bikes')pages.bikes.home(id);else if(next==='settings')pages.settings.home();else if(next!=='plan')pages[next].draw(id);else pages.plan.refresh();
@@ -43,30 +41,29 @@ function goTo(next,id){
   };
   tab=next;
   for(const button of tabs.querySelectorAll('button'))button.dataset.tab===next?button.setAttribute('aria-current','page'):button.removeAttribute('aria-current');
-  tabs.style.setProperty('--at',Math.min(3,ORDER.indexOf(before)));tabs.classList.toggle('elsewhere',next==='settings');
+  tabs.style.setProperty('--at',ORDER.indexOf(next));
   if(same)change();else swap(to,change,{side,from});
   $('scroller').scrollTop=0;if(sheet.stop()==='peek')sheet.set('half');
 }
 follow=createFollow({map,sheet,onEnd(){pages.plan.back();if(!pages.plan.busy())legend(null);if(tab!=='plan')pages[tab].draw?.();}});
 const welcome=createWelcome({onDone(mode,id){pages.plan.again();if(mode==='bike')pages.bikes.show(id);}});
 pages={
-  plan:createPlan({map,sheet,goTo,onWelcome:()=>welcome.start(read('notice',0)?'bike':'first'),onSaved(){},onUnblock:unblock,onFollow:trip=>follow.start(trip)}),
+  plan:createPlan({map,sheet,goTo,onWelcome:()=>welcome.start(read('notice',0)?'bike':'first'),onUnblock:unblock,onFollow:trip=>follow.start(trip)}),
   bikes:createBikes({onAdd:()=>welcome.start('bike'),onRides:()=>goTo('rides','ridden')}),
   rides:createRides({onOpen:ride=>pages.plan.openSaved(ride),onPlan:()=>goTo('plan')}),
   progress:createProgress({onPlan(distance){pages.plan.wish(distance);goTo('plan');}}),
-  settings:createSettings({onClose:()=>goTo(before),onErase:()=>location.reload(),onUnblock:unblock,onEmergency:emergency,onTour:()=>welcome.start('tour'),onLanguage:speak}),
+  settings:createSettings({onTrips:()=>pages.plan.again(),onErase:()=>location.reload(),onUnblock:unblock,onEmergency:emergency,onTour:()=>welcome.start('tour'),onLanguage:speak}),
 };
-document.querySelector('.tabs').addEventListener('click',({target})=>{const next=target.closest('[data-tab]')?.dataset.tab;if(next)goTo(next);});
-$('open-settings').addEventListener('click',()=>{goTo(tab==='settings'?before:'settings');sheet.set('full');});
+document.querySelector('.tabs').addEventListener('click',({target})=>{const next=target.closest('[data-tab]')?.dataset.tab;if(next){goTo(next);if(next==='settings')sheet.set('full');}});
 $('zoom-in').addEventListener('click',()=>map.zoom(1));$('zoom-out').addEventListener('click',()=>map.zoom(-1));
-$('locate').addEventListener('click',()=>follow.on?follow.centre():pages.plan.locate());
+$('locate').addEventListener('click',async({currentTarget:button})=>{if(follow.on){follow.centre();return;}button.classList.add('busy');await pages.plan.locate();button.classList.remove('busy');});
 // The blue dot, as soon as the position is known.
-addEventListener('placechange',()=>{if(place.last&&!follow.on)map.me(place.last);if(tab==='settings')pages.settings.draw();});
+addEventListener('placechange',()=>{if(!follow.on)map.me(place.last);if(tab==='settings')pages.settings.draw();});
 function overlay(on){settings.set('overlay',on?'on':'off');$('cycling').setAttribute('aria-pressed',String(on));map.overlay(on);}
 $('cycling').addEventListener('click',()=>{const on=settings.get('overlay')!=='on';overlay(on);toast(on?map.close?'Itinéraires de La Suisse à vélo affichés.':'Approchez la carte pour voir les itinéraires de La Suisse à vélo.':'Itinéraires officiels masqués.');});
-overlay(settings.get('overlay')==='on');
+overlay(settings.get('overlay')==='on');addEventListener('localchange',()=>{const on=settings.get('overlay')==='on';if(on!==($('cycling').getAttribute('aria-pressed')==='true'))overlay(on);});
 // Another language: the page is written again. During a ride it starts again, and the ride comes back at its place.
-function speak(code){settings.set('lang',code);if(follow.on){location.reload();return;}setLanguage(settings.language());if(!navigator.onLine)status('Hors ligne');pages.plan.again();relegend();sheet.set(sheet.stop());}
+async function speak(code){if(follow.on){if(!await follow.hold()){toast('L’appareil refuse de garder la balade en cours. La langue changera après.');return;}settings.set('lang',code);location.reload();return;}settings.set('lang',code);setLanguage(settings.language());if(!navigator.onLine)status('Hors ligne');pages.plan.again();relegend();sheet.set(sheet.stop());}
 // Something came from the account: what is on screen is written again, never under a ride or something typed.
 addEventListener('cloudtake',()=>{
   const other=settings.language()!==language();if(other&&!follow.on){setLanguage(settings.language());relegend();}
@@ -100,15 +97,27 @@ const resumed=await follow.resume();
 if(resumed){document.documentElement.classList.remove('opening');$('intro').remove();legend(follow.route);}
 else{
   const entered=enter();
-  entered.then(()=>{if(!read('notice',0))welcome.start(state.bikes.length?'rules':'first');});
+  entered.then(()=>{if(!read('notice',0))welcome.start(state.bikes.length?'rules':'first');else if(unasked()&&!read('calmasked',0)){write('calmasked',1);toast('Votre appareil réduit les animations.',{label:'Les activer',run:()=>settings.set('motion','full')});}});
   opening(entered);
 }
+// The back key of the phone goes up one step in the app, and only leaves it from the first page.
+function up(){
+  const dialog=[...document.querySelectorAll('dialog[open]')].at(-1);
+  if(dialog?.id==='welcome'&&!dialog.querySelector('.back')&&!read('notice',0))return null;
+  if(dialog)return ()=>{if(dialog.dispatchEvent(new Event('cancel',{cancelable:true})))dialog.close();};
+  if(follow.on)return follow.stop;
+  const button=document.querySelector('.view:not([hidden],.gone) :is(.head .icon.back,.wait button:last-child)');
+  return button?()=>button.click():tab==='plan'?null:()=>goTo('plan');
+}
+const mark=()=>{if(up()&&!history.state?.inner)history.pushState({inner:true},'');};
+addEventListener('click',()=>setTimeout(mark));
+addEventListener('popstate',({state})=>{if(state?.inner)return;const step=up();if(!step){history.back();return;}step();setTimeout(mark);});
 begin();
 navigator.storage?.persist?.().catch(()=>{});
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register(policy.createScriptURL('sw.js')).then(renew).catch(()=>{});
 // A new version takes its place when the app is left or opened again, never under a ride, a result or something typed.
 function renew(worker){
-  const busy=()=>follow.on||document.querySelector('.facts,.wait,dialog[open],.app.typing')||[...document.querySelectorAll('.place input')].some(({value})=>value&&value!==say('Ma position'));
+  const busy=()=>follow.on||pages.plan.busy()||document.querySelector('dialog[open],.app.typing')||[...document.querySelectorAll('.facts,.wait')].some(one=>one.getClientRects().length)||[...document.querySelectorAll('.place input')].some(({value})=>value&&value!==say('Ma position'));
   let asked=false;
   const change=()=>{if(worker.waiting&&!busy()){asked=true;worker.waiting.postMessage('renew');}};
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(asked&&!busy())location.reload();});

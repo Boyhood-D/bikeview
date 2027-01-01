@@ -22,7 +22,7 @@ The account is optional. It exists so that you find your records again when you 
 - **Sign out** removes the records from the device and keeps them in the account. **Supprimer mon compte** erases the online records, the account and the records on the device. Google can keep technical logs and backups for a limited time under its own terms.
 - On the device, a token keeps you signed in. Changing your password ends the other sessions within an hour.
 
-To see, correct or export your records, use the app: **Réglages → Mes données** makes a copy. For any other request, open an [issue](https://github.com/Boyhood-D/bikeview/issues) without personal details.
+To see, correct or export your records, use the app: **Réglages → Données et confidentialité** makes a copy. For any other request, open an [issue](https://github.com/Boyhood-D/bikeview/issues) without personal details.
 
 ## When connected
 
@@ -42,6 +42,6 @@ For a sensitive trip, choose a public meeting point and review exports before sh
 
 ## Keep or erase a copy
 
-In **Réglages → Mes données**, **Créer une copie** downloads a JSON file with your profile, bike and rider data, rides and the log. Photos are excluded. Keep the file private. **Restaurer** reads it locally and adds what is missing. Rides and bikes already on the device stay as they are.
+In **Réglages → Données et confidentialité**, **Créer une copie** downloads a JSON file with your profile, bike and rider data, rides and the log. Photos are excluded. Keep the file private. **Restaurer** reads it locally and adds what is missing. Rides and bikes already on the device stay as they are.
 
 **Tout effacer** removes BikeView records and preferences. With an account, it first asks whether to clear this phone only or the account as well. To remove the app cache and permissions too, clear the site's data and reset location access in the browser. This may affect other apps on the same origin. Downloads, shared copies and provider logs are separate. Storage limits, private browsing and browser cleanup can remove local data.

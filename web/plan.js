@@ -3,7 +3,7 @@ import {$,make,named,fill,icon,segments,head,iconButton,deeds,fold,quick,askText
 import {state,read,write,put} from './store.js';
 import {findPlaces,nameOf,planRoute,planLoops,forecast,stationsNear,closuresNear,officialAt,inSwitzerland,Trouble} from './services.js';
 import {ride,battery,timesOf,windOn} from './energy.js';
-import {modesOf,modeName,modeText,DRIVES} from './systems.js';
+import {modesOf,modeName,modeText} from './systems.js';
 import {clothing,difficulty,rules,comfort,bestStarts} from './advice.js';
 import {place,find} from './place.js';
 import {toGpx,haversine,bearing,pointAt} from './route.js';
@@ -13,7 +13,7 @@ import {legend} from './legend.js';
 import {GROUNDS} from './map.js';
 import {wishes} from './welcome.js';
 import {bicycle} from './art.js';
-import {swap,cascade} from './motion.js';
+import {swap,cascade,turnTo,enliven,roll,pop} from './motion.js';
 import {say} from './lang.js';
 import {goesAbroad} from './border.js';
 
@@ -46,13 +46,14 @@ function soon(){const date=new Date(Date.now()+9e5);date.setMinutes(Math.ceil(da
 const daysAway=date=>{const a=new Date(date),b=new Date();a.setHours(12,0,0,0);b.setHours(12,0,0,0);return Math.round((a-b)/864e5);};
 const whenText=date=>{const away=daysAway(date);return away===0?say('Aujourd’hui {0}',clock(date)):away===1?say('Demain {0}',clock(date)):`${day(date)} ${clock(date)}`;};
 const later=(days,hour)=>{const date=new Date();date.setDate(date.getDate()+days);date.setHours(hour,0,0,0);return date;};
-const QUIET={direct:'Direct',calm:'Calme',away:'Loin des voitures'},GROUND={any:'tous revêtements',paved:'goudronné',natural:'chemins'};
+export const QUIET={direct:'Direct',calm:'Calme',away:'Loin des voitures'};
+export const GROUND={any:'tous revêtements',paved:'goudronné',natural:'chemins'};
 // Dry, a little or surely wet: one word for the whole ride.
 const wet=hours=>{const chance=Math.max(...hours.map(({rainChance})=>rainChance)),rain=Math.max(...hours.map(({rain})=>rain));return rain>=.3&&chance>=40||chance>=65?'Pluie probable':rain>=.1||chance>=35?'Pluie possible':'Temps sec';};
 const degrees=hours=>{const all=hours.map(({temp})=>Math.round(temp)),low=Math.min(...all),high=Math.max(...all);return low===high?`${low}°`:say('{0} à {1}',low,high)+'°';};
 
 const crossings=new WeakMap(),abroad=route=>{if(!crossings.has(route))crossings.set(route,goesAbroad(route.points));return crossings.get(route);};
-export function createPlan({map,sheet,onFollow,onSaved,goTo,onWelcome,onUnblock}){
+export function createPlan({map,sheet,onFollow,goTo,onWelcome,onUnblock}){
   const view=$('view-plan'),kept=read('plan',{});
   const one=(value,list)=>list.includes(value)?value:list[0];
   const plan={mode:one(kept.mode,['loop','way']),quiet:one(kept.quiet??{direct:'direct'}[kept.style],['calm','direct','away']),ground:one(kept.ground,['any','paved','natural']),measure:one(kept.measure,['distance','time']),distance:Math.min(120,Math.max(5,Number(kept.distance)||20)),minutes:Math.min(480,Math.max(20,Number(kept.minutes)||90)),start:soon(),charge:100,sky:kept.sky!==false,stops:[null,null],turn:Math.floor(Math.random()*120)};
@@ -71,7 +72,7 @@ export function createPlan({map,sheet,onFollow,onSaved,goTo,onWelcome,onUnblock}
     const last=plan.mode==='way'&&index===plan.stops.length-1,via=index>0&&!last,label=index===0?'Départ':last?'Arrivée':'Étape';
     let search=null,timer=0,found=[];
     const list=make('ul',{class:'rows found',hidden:true}),input=make('input',{type:'text',inputmode:'search',autocomplete:'off',spellcheck:'false',maxlength:80,placeholder:index===0?'Départ : lieu ou adresse':last?'Arrivée : lieu ou adresse':'Étape','aria-label':label,value:plan.stops[index]?.here?say('Ma position'):plan.stops[index]?.name??drafts[index]??''});
-    const close=()=>{list.hidden=true;list.replaceChildren();};
+    const close=()=>{clearTimeout(timer);search?.abort();list.hidden=true;list.replaceChildren();};
     const choose=place=>{search?.abort();asked++;plan.stops[index]=place;const {name,kind,lon,lat}=place;write('recent',[{name,kind,lon,lat},...recent().filter(one=>one.name!==name)].slice(0,5));draw();pins();map.fit(stops().filter(Boolean));};
     const option=(mark,place,run)=>make('li',null,make('button',{type:'button',class:'row',onclick:run},icon(mark),make('span','text',make('strong',null,named(place.name)),place.kind&&make('small',null,place.kind))));
     // Nothing typed yet: the last places are a touch away.
@@ -80,6 +81,7 @@ export function createPlan({map,sheet,onFollow,onSaved,goTo,onWelcome,onUnblock}
       clearTimeout(timer);search?.abort();if(index===0)asked++;plan.stops[index]=null;found=[];close();
       const words=input.value.trim();if(!words){remind();return;}if(words.length<2)return;
       timer=setTimeout(async()=>{
+        if(!input.isConnected)return;
         const mine=search=new AbortController();
         try{
           found=await findPlaces(words,{signal:mine.signal});if(mine.signal.aborted)return;
@@ -125,7 +127,7 @@ export function createPlan({map,sheet,onFollow,onSaved,goTo,onWelcome,onUnblock}
   }
   const firstBike=()=>[make('div','scene',bicycle(),make('h3',null,'Quel vélo avez-vous ?'),make('p','note','L’itinéraire, le temps et la batterie en dépendent.'),make('button',{type:'button',class:'main-action',onclick:onWelcome},'Ajouter mon vélo'))];
   // The wishes may have been answered in the first questions.
-  function wishesAgain(){const now=read('plan',{});plan.quiet=one(now.quiet,['calm','direct','away']);plan.ground=one(now.ground,['any','paved','natural']);}
+  function wishesAgain(){const now=read('plan',{});plan.quiet=one(now.quiet,['calm','direct','away']);plan.ground=one(now.ground,['any','paved','natural']);plan.sky=now.sky!==false;}
   // What was typed and not chosen yet survives when the page is drawn again.
   let drafts=[];
   function draw(){
@@ -181,7 +183,7 @@ export function createPlan({map,sheet,onFollow,onSaved,goTo,onWelcome,onUnblock}
     try{
       if(plan.mode==='loop'){
         const target=plan.measure==='time'?SPEED[bike.kind][state.rider.level-1]*1000*plan.minutes/60:plan.distance*1000;
-        await planLoops(list[0],target,bike,plan,{signal:mine.signal,turn:plan.turn,onRoute(route){found.push(route);map.routes(found,0);wait.querySelector('span').textContent=say(`${found.length} boucle${found.length>1?'s':''} trouvée${found.length>1?'s':''}, recherche en cours…`);if(enough.hidden){enough.hidden=false;wait.querySelector('span').after(enough);}}});
+        await planLoops(list[0],target,bike,plan,{signal:mine.signal,turn:plan.turn,onRoute(route){found.push(route);map.routes(found,0,{move:found.length===1});wait.querySelector('span').textContent=say(`${found.length} boucle${found.length>1?'s':''} trouvée${found.length>1?'s':''}, recherche en cours…`);if(enough.hidden){enough.hidden=false;wait.querySelector('span').after(enough);}}});
       }else found.push(await planRoute(list,bike,plan,{signal:mine.signal}));
       await called;if(mine.signal.aborted)return;
       done();
@@ -193,7 +195,7 @@ export function createPlan({map,sheet,onFollow,onSaved,goTo,onWelcome,onUnblock}
       if(!(error instanceof Trouble))console.error(error);
     }finally{if(job===mine)job=null;}
   }
-  function open(list,{from=null}={}){routes=list;chosen=0;saved=from;part=state.bike?.battery?'battery':'trace';swap(view,()=>show(0,{grow:true}));cascade(view.children);sheet.set('half');}
+  function open(list,{from=null}={}){routes=list;chosen=0;saved=from;part=state.bike?.battery?'battery':'trace';swap(view,()=>show(0));cascade(view.children);enliven(view);sheet.set('half');}
   function leave(){stop();routes=[];latest=null;saved=null;map.routes([],0);legend(null);map.mark(null);if(!plan.stops[0]&&place.last&&inSwitzerland(place.last))plan.stops[0]={lon:place.last.lon,lat:place.last.lat,name:'Ma position',here:true};pins();swap(view,draw,{side:-1});}
 
   // The chosen route
@@ -209,10 +211,10 @@ export function createPlan({map,sheet,onFollow,onSaved,goTo,onWelcome,onUnblock}
     const step=(work,done,failed)=>{const now=work=>value=>{if(mine.signal.aborted||details!==mine)return;work(value);render();};return work.then(now(done),now(failed)).catch(error=>console.error(error));};
     const signal=mine.signal;
     if(navigator.onLine){
-      step(forecast(route,plan.start,info.result.timeAt,{signal}).then(read=>[read,read(info.result.timeAt)]),([read])=>{
+      step(forecast(route,plan.start,info.result.timeAt,{signal}).then(read=>{read(info.result.timeAt);return read;}),read=>{
         info.read=read;
         // Wind and cold change the passage times, and these change the weather met: read twice.
-        settle();if(!signal.aborted&&!riding)map.routes(routes,index,{emptyAt:info.result.battery?.emptyAt??null,move:false});},error=>{info.weatherNote=error.message;});
+        const dry=info.result.battery?.emptyAt??null;settle();if(!signal.aborted&&!riding&&dry!==(info.result.battery?.emptyAt??null))map.routes(routes,index,{emptyAt:info.result.battery?.emptyAt??null,move:false});},error=>{info.weatherNote=error.message;});
       step(stationsNear(route,{signal}),stations=>{info.stations=stations;if(!signal.aborted)marks();},()=>{info.stations=false;});
       step(closuresNear(route,{signal}),closures=>{info.closures=closures;},()=>{info.closures=false;});
     }
@@ -231,7 +233,7 @@ export function createPlan({map,sheet,onFollow,onSaved,goTo,onWelcome,onUnblock}
     const better=verdict==='ok'?null:Object.entries(modesOf(bike)).filter(([,share])=>share<modesOf(bike)[bike.mode]).sort((a,b)=>b[1]-a[1]).map(([mode])=>mode).find(mode=>battery(route,{...bike,mode},state.rider,{hours:plan.sky?info.weather?.hours??[]:[],start:plan.start,charge:plan.charge/100}).verdict==='ok');
     const low=bound(left.low),high=bound(left.high),gauge=make('div',{class:`gauge ${look}`,role:'img','aria-label':`Batterie restante entre ${low} et ${high} %`},make('i'),make('i'));
     gauge.children[0].style.width=low+'%';gauge.children[1].style.width=high+'%';
-    const station=emptyAt!==null&&info.stations?info.stations.filter(({dist})=>dist<=emptyAt).at(-1):null;
+    const station=emptyAt!==null&&info.stations?info.stations.findLast(({dist})=>dist<=emptyAt):null;
     const charge=make('output',null,`${plan.charge} %`);
     return make('div','card',make('p',{class:`verdict ${look}`},icon(words[0]),words[1]),gauge,
       make('p',null,high===0?'Il ne resterait rien à l’arrivée.':say('Il resterait entre {0} et {1} % à l’arrivée.',low,high)),
@@ -246,7 +248,7 @@ export function createPlan({map,sheet,onFollow,onSaved,goTo,onWelcome,onUnblock}
   }
   // Another mode changes the time and the battery only: what was read online stays.
   function tryMode(mode){
-    const bike=state.bike,info=latest;if(!bike||mode===bike.mode)return;
+    const bike=state.bike;if(!bike||mode===bike.mode)return;
     bike.mode=mode;calm=true;const kept=state.save();calm=false;if(!kept)toast('L’appareil refuse d’enregistrer ce choix.');
     const row=view.querySelector('.assist .segments').scrollLeft;
     again();
@@ -288,7 +290,7 @@ export function createPlan({map,sheet,onFollow,onSaved,goTo,onWelcome,onUnblock}
   }
   // The answer to « can I go? » before any detail.
   function glance(route,bike,result){
-    const {weather,weatherNote}=latest,tile=(name,mark,look,big,small)=>make('button',{type:'button',class:`tile ${look}`,onclick(){part=name;marks();render();}},icon(mark),make('span',null,make('strong',null,big),make('small',null,small)));
+    const {weather,weatherNote}=latest,tile=(name,mark,look,big,small)=>make('button',{type:'button',class:`tile ${look}`,onclick(){turn(name,parts());}},icon(mark),make('span',null,make('strong',null,big),make('small',null,small)));
     const left=result.battery?.left,bound=value=>Math.round(Math.min(100,Math.max(0,value)));
     return make('div','glance',
       bike.battery&&(left?tile('battery','battery',result.battery.verdict==='ok'&&!weather&&plan.sky?'':result.battery.verdict,bound(left.high)===0?'Batterie vide':say('{0} à {1} %',bound(left.low),bound(left.high)),{ok:'La batterie suffit',tight:'Batterie juste',no:'Batterie insuffisante'}[result.battery.verdict]):tile('battery','battery','tight','Batterie','Non calculée')),
@@ -305,12 +307,14 @@ export function createPlan({map,sheet,onFollow,onSaved,goTo,onWelcome,onUnblock}
       route.plain&&make('p','note','Le service n’a pas pris toutes vos préférences cette fois. L’itinéraire vient d’un réglage proche.'),
       make('p','note','D’après OpenStreetMap. Les souhaits guident la recherche, sans garantie.'));
   }
+  const parts=()=>[state.bike?.battery&&['battery','Batterie'],['trace','Tracé'],['weather','Météo'],['infos','Infos']].filter(Boolean);
+  function turn(next,list){const at=name=>list.findIndex(([one])=>one===name),side=at(next)>=at(part)?1:-1;part=next;marks();render();turnTo(view,side);}
   function render(){
     // A finger on the slider: the page is drawn again when it lets go.
     if(dragging)return;
-    const route=routes[chosen],bike=state.bike,info=latest,{result,stations}=info,scroll=$('scroller').scrollTop,held=view.contains(document.activeElement)?nameOfPart(document.activeElement):null,parts=[bike.battery&&['battery','Batterie'],['trace','Tracé'],['weather','Météo'],['infos','Infos']].filter(Boolean);
+    const route=routes[chosen],bike=state.bike,info=latest,{result,stations}=info,scroll=$('scroller').scrollTop,held=view.contains(document.activeElement)?nameOfPart(document.activeElement):null,list=parts();
     const end=new Date(plan.start.getTime()+result.seconds*1000);
-    if(!parts.some(([name])=>name===part))part='trace';
+    if(!list.some(([name])=>name===part))part='trace';
     const PARTS={
       battery:()=>[batteryCard(route,bike,result)],
       trace:()=>[route.heights!==false&&profile(route,{emptyAt:result.battery?.emptyAt??null,spot,onSpot(point,at=null){spot=at;map.mark(point);},mode:window.bikeviewSettings.get('line')}),roadCard(route)],
@@ -321,13 +325,13 @@ export function createPlan({map,sheet,onFollow,onSaved,goTo,onWelcome,onUnblock}
     };
     view.replaceChildren(...[
       head(saved?named(saved.name):routes.length>1?'Choisissez une boucle':named(route.name),iconButton('back','Modifier la recherche',leave)),
-      routes.length>1&&make('div','choices',routes.map((one,i)=>{const quick=i===chosen?result:analyse(one,bike,state.rider,null,plan.start);return make('button',{type:'button',class:'choice','aria-pressed':String(i===chosen),onclick:()=>i!==chosen&&show(i)},make('strong',null,km(one.distance)),make('small',null,`${metres(one.ascent)} de montée`),make('small',null,quick.difficulty.label));})),
-      make('dl','facts',[['Distance',km(route.distance)],['Montée',route.heights===false?'Inconnue':metres(route.ascent)],['Temps',duration(result.seconds)]].map(([name,value])=>make('div',null,make('dt',null,name),make('dd',null,value)))),
+      routes.length>1&&make('div','choices',routes.map((one,i)=>{const hard=(i===chosen?result.difficulty:difficulty(one,bike,state.rider,ride(one,bike,state.rider,{hours:[],start:plan.start,charge:1}).seconds)).label;return make('button',{type:'button',class:'choice','aria-pressed':String(i===chosen),onclick:()=>i!==chosen&&show(i)},make('strong',null,km(one.distance)),make('small',null,`${metres(one.ascent)} de montée`),make('small',null,hard));})),
+      make('dl','facts',[['Distance',km(route.distance)],['Montée',route.heights===false?'Inconnue':metres(route.ascent)],['Temps',duration(result.seconds)]].map(([name,value])=>make('div',null,make('dt',null,name),roll(make('dd',null,value),name)))),
       make('p','note',say('Difficulté pour vous : {0}.',say(result.difficulty.label)),' ',say(haversine(route.points[0],route.points.at(-1))<300?'Départ {0} à {1}, retour vers {2}, sans les pauses.':'Départ {0} à {1}, arrivée vers {2}, sans les pauses.',day(plan.start),clock(plan.start),clock(end))),
       ...warnings(route,bike),
       glance(route,bike,result),
       deeds(['save',saved?'Enregistrée':'Enregistrer',save,{'aria-pressed':String(Boolean(saved))}],saved&&['edit','Renommer',rename],['share','Exporter',exportGpx],!saved&&(plan.mode==='loop'?['loop','Autres boucles',()=>{plan.turn=(plan.turn+40)%120;compute();}]:stops().every(Boolean)&&['swap','Inverser',()=>{plan.stops.reverse();compute();}])),
-      segments('Détails de la balade',parts,part,value=>{part=value;marks();render();}),
+      segments('Détails de la balade',list,part,value=>turn(value,list)),
       ...PARTS[part](),
     ].flat(2).filter(Boolean));
     action('here','Démarrer la balade',()=>{pins();riding=true;if(!onFollow({route,bike,latest:()=>({...info.result,battery:info.result.met}),result,name:saved?.name??route.name,rideId:saved?.id??null}))riding=false;});
@@ -339,13 +343,13 @@ export function createPlan({map,sheet,onFollow,onSaved,goTo,onWelcome,onUnblock}
   async function save(){
     if(saved){toast('Cette balade est déjà enregistrée.');return;}
     const list=routes,at=chosen,route=routes[chosen],entry={id:crypto.randomUUID(),name:route.name,date:Date.now(),route};
-    try{await put('rides',entry);if(routes!==list||chosen!==at||!latest){onSaved();toast('Balade enregistrée, lisible hors ligne.');return;}saved=entry;routes=[route];chosen=0;render();map.routes(routes,0,{emptyAt:latest.result.battery?.emptyAt??null,move:false});onSaved();toast('Balade enregistrée, lisible hors ligne.');}
+    try{await put('rides',entry);if(routes!==list||chosen!==at||!latest){toast('Balade enregistrée, lisible hors ligne.');return;}saved=entry;routes=[route];chosen=0;render();map.routes(routes,0,{emptyAt:latest.result.battery?.emptyAt??null,move:false});pop(view.querySelector('.deeds [aria-pressed=true] svg'));toast('Balade enregistrée, lisible hors ligne.');}
     catch{toast('L’appareil refuse d’enregistrer. Libérez de la place ou exportez le GPX.');}
   }
   async function rename(){
     const from=saved,name=await askText('Renommer la balade','Nom',from.name,'Enregistrer');if(!name)return;
     const entry={...from,name};
-    try{await put('rides',entry);if(saved!==from){onSaved();return;}saved=entry;routes[chosen]={...routes[chosen],name};crossings.delete(routes[chosen]);render();onSaved();}catch{toast('L’appareil refuse d’enregistrer ce choix.');}
+    try{await put('rides',entry);if(saved!==from)return;saved=entry;routes[chosen]={...routes[chosen],name};render();}catch{toast('L’appareil refuse d’enregistrer ce choix.');}
   }
   // The share sheet of the phone when it takes such a file, a download otherwise.
   async function exportGpx(){
@@ -363,7 +367,7 @@ export function createPlan({map,sheet,onFollow,onSaved,goTo,onWelcome,onUnblock}
   draw();
   return {pick,locate,draw,paint,
     // The ride is over: the map shows again what the page shows.
-    back(){if(!riding)return;riding=false;if(routes.length&&latest){map.routes(routes,chosen,{emptyAt:latest.result.battery?.emptyAt??null});legend(routes[chosen]);marks();}else pins();},again(){wishesAgain();if(job)return;if(routes.length&&latest)render();else draw();},busy:()=>routes.length>0||Boolean(job),choose:index=>{if(index!==null&&index!==chosen&&routes[index]){show(index);return true;}return false;},
+    back(){if(!riding)return;riding=false;if(routes.length&&latest){map.routes(routes,chosen,{emptyAt:latest.result.battery?.emptyAt??null});legend(routes[chosen]);marks();}else pins();},again(){wishesAgain();if(job)return;if(routes.length&&latest)again();else draw();},busy:()=>routes.length>0||Boolean(job),choose:index=>{if(index!==null&&index!==chosen&&routes[index]){show(index);return true;}return false;},
     wish(distance){stop();if(routes.length)leave();plan.mode='loop';plan.measure='distance';plan.distance=Math.min(120,Math.max(5,Math.round(distance/1000)));remember();draw();},
     openSaved(entry){plan.start=soon();plan.stops=[null,null];map.pins([]);goTo('plan');open([{...entry.route,name:entry.name}],{from:entry});},
     async official(spot,span){try{const list=await officialAt(spot,span);if(list.length)toast(list.slice(0,2).map(({number,title})=>(number?`Route ${number} : `:'')+title).join(' / '));return list.length>0;}catch{return false;}},

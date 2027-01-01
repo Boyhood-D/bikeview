@@ -1,5 +1,6 @@
 // The windows of the optional account: create it, sign in, confirm the address, a new password, leave or delete.
 import {make,fill,icon,iconButton,segments,field,opener,toast,ask} from './dom.js';
+import {file} from './motion.js';
 import {say,locale} from './lang.js';
 import {cloud,SHORTEST,signUp,signIn,again,confirmed,forgotten,sync,signOut,close as closeAccount} from './cloud.js';
 
@@ -23,7 +24,8 @@ const WHAT=['Profil, vélos et photos','Balades enregistrées et sorties','Régl
 
 let page='up',email='',done=null,waitUntil=0;
 const box=globalThis.document?.getElementById('account');
-function go(next){page=next;draw();}
+const ORDER=['up','in','forgot','sent','check'];
+function go(next){const side=ORDER.indexOf(next)<ORDER.indexOf(page)?-1:1;page=next;draw();file((box.querySelector('form')??box).children,side,{far:22});}
 function shut(){if(box.open)box.close();}
 box?.addEventListener('close',()=>{const after=done;done=null;box.replaceChildren();after?.();});
 

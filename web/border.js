@@ -35,10 +35,10 @@ export function inside({lon,lat}){
   for(const [[x1,y1],[x2,y2]] of bands.get(Math.floor(lat/BAND))??[])if(y1>lat!==y2>lat&&lon<(x2-x1)*(lat-y1)/(y2-y1)+x1)odd=!odd;
   return odd;
 }
-// Closer to the border than this many metres? Used for up to one kilometre.
+// Closer to the border than this many metres? As many rows as the distance needs.
 export function nearBorder({lon,lat},metres){
-  const row=Math.floor(lat/BAND);
-  for(let band=row-1;band<=row+1;band++)for(const [a,b] of bands.get(band)??[])if(gapTo(lon,lat,a,b)<metres)return true;
+  const row=Math.floor(lat/BAND),far=Math.ceil(metres/(BAND*DEGREE));
+  for(let band=row-far;band<=row+far;band++)for(const [a,b] of bands.get(band)??[])if(gapTo(lon,lat,a,b)<metres)return true;
   return false;
 }
 // Steps of 5 metres: no excursion worth the name fits between two of them.

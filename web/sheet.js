@@ -2,19 +2,19 @@
 // The drag and its resistance come from RailView.
 import {say} from './lang.js';
 import {$} from './dom.js';
+import {calm} from './motion.js';
 
 export function createSheet({onChange}){
   const panel=$('panel'),grip=$('grip'),scroller=$('scroller'),tools=document.querySelector('.tools'),legend=$('legend');
   const isSheet=()=>getComputedStyle(grip).display!=='none';
   let stop='half',offset=0,drag=null;
-  const calm=()=>document.documentElement.dataset.motion==='reduced';
   function offsets(){
     const full=panel.offsetHeight,screen=innerHeight;
     return {full:0,half:Math.max(0,full-Math.round(screen*(screen<620?.7:.56))),peek:Math.max(0,full-Math.min(226,screen*.4))};
   }
-  function place(value){
+  function place(value,half){
     offset=value;panel.style.transform=`translateY(${value}px)`;
-    const open=1-value/Math.max(1,offsets().half);
+    const open=1-value/Math.max(1,half);
     tools.style.opacity=Math.max(0,Math.min(1,1-open*2.2));tools.style.visibility=open>.46?'hidden':'';legend.style.opacity=tools.style.opacity;legend.style.visibility=tools.style.visibility;
   }
   function tell(){
@@ -26,8 +26,8 @@ export function createSheet({onChange}){
     panel.classList.remove('dragging');
     if(!isSheet()){panel.style.transform=tools.style.cssText=legend.style.cssText='';scroller.style.paddingBottom='';panel.classList.remove('full');tell();return;}
     panel.classList.toggle('full',next==='full');panel.classList.toggle('instant',instant||calm());
-    const target=offsets()[next];
-    place(target);scroller.style.paddingBottom=`calc(${target}px + var(--foot) + env(safe-area-inset-bottom))`;
+    const all=offsets(),target=all[next];
+    place(target,all.half);scroller.style.paddingBottom=`calc(${target}px + var(--foot) + env(safe-area-inset-bottom))`;
     grip.setAttribute('aria-expanded',String(next!=='peek'));grip.setAttribute('aria-label',say(next==='full'?'Réduire le panneau':'Agrandir le panneau'));
     tell();
   }
@@ -40,8 +40,8 @@ export function createSheet({onChange}){
       drag.moved=true;drag.y=y;panel.classList.add('dragging');return true;
     }
     drag.trail.push([y,time]);if(drag.trail.length>6)drag.trail.shift();
-    const wanted=drag.start+dy,limit=offsets().peek,resist=over=>over*110/(200+Math.abs(over));
-    place(wanted<0?resist(wanted):wanted>limit?limit+resist(wanted-limit):wanted);
+    const wanted=drag.start+dy,{peek:limit,half}=offsets(),resist=over=>over*110/(200+Math.abs(over));
+    place(wanted<0?resist(wanted):wanted>limit?limit+resist(wanted-limit):wanted,half);
     return true;
   }
   function end(time){

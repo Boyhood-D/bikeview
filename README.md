@@ -8,15 +8,16 @@
 
 **[Open BikeView](https://boyhood-d.github.io/bikeview/)** · add it to your home screen to use it like an app.
 
-<p align="center"><img src="docs/images/ride.jpg" width="280" alt="A ride from Interlaken to Grindelwald with its slope, time and battery"> <img src="docs/images/follow.jpg" width="280" alt="Following a ride, with another route, the way back and the emergency page at hand"></p>
+<p align="center"><img src="docs/images/ride.jpg" width="280" alt="Two loops from Interlaken with their slope, climb and time"> <img src="docs/images/follow.jpg" width="280" alt="Following a ride, with another route, the way back and the emergency page at hand"></p>
 
 ## Highlights
 
-- **Balade** — Plan a loop or link stops. Choose traffic and surface preferences. Read surface changes by colour and dash pattern, then check weather, stations and closures.
+- **Trajet** — Plan a loop or link stops. Choose traffic and surface preferences. Read surface changes by colour and dash pattern, then check weather, stations and closures.
 - **Your range, your way** — Count the weather or only the bike, and set the charge you leave with. See the best moments to leave.
-- **Mes balades** — Save a ride, import a GPX track or export one to take along.
-- **Progresser** — Log rides and try timed home workouts.
+- **Balades** — Save a ride, import a GPX track or export one to take along.
+- **Progrès** — Log rides and try timed home workouts.
 - **Profil** — Add a name, a few words and a photo if you like, and see your distance, climb and latest rides. Nothing is published. Save regular bikes and 25 or 45 km/h e-bikes. Choose from 48 Bosch drive versions, riding modes and batteries, including PowerMore 250.
+- **Réglages** — Choose the plan or swisstopo’s satellite photos, light or dark, text size, language, road wishes and animations. Everything sits behind the gear in the menu.
 - **Optional account** — Sign up with an email address and your profile, bikes, photos, rides and settings are saved by themselves. Change phones or clear the app, sign in, and everything is back. Delete the account and its copy whenever you want. See [what is kept and where](docs/PRIVACY.md#with-an-account).
 - **In your pocket** — Look at the route, put the phone away, take it out again. BikeView finds your place on the line and shows the next three turns. Ask for another route or the way back at any time, and find the Swiss emergency numbers with your coordinates.
 

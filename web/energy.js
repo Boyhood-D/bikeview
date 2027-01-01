@@ -60,7 +60,7 @@ export function windOn(route,hours) {
     if (length<=0) continue
     const {wind,windFrom}=weatherAt(hours,(a.dist+b.dist)/2), angle=windFrom*Math.PI/180
     const along=Math.cos(angle-bearing(a,b)*Math.PI/180)
-    share[along>.5?'face':along<-.5?'back':'side']+=length
+    if (wind>0) share[along>.5?'face':along<-.5?'back':'side']+=length
     x+=wind*Math.sin(angle)*length
     y+=wind*Math.cos(angle)*length
     sum+=wind*length

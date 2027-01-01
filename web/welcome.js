@@ -6,7 +6,7 @@ import {BATTERIES,drivesBySystem,modesOf,modeName,modeText} from './systems.js';
 import {reach} from './energy.js';
 import {bicycle} from './art.js';
 import {cat} from './mascot.js';
-import {settle,calm} from './motion.js';
+import {settle,calm,file,depart,unasked} from './motion.js';
 import {say} from './lang.js';
 import {place,find} from './place.js';
 import {unblock} from './help.js';
@@ -77,8 +77,10 @@ export function createWelcome({onDone}){
   function finish(){
     if(mode!=='tour')write('notice',1);
     const id=draft.kept??state.bike?.id,was=mode;
-    const close=()=>{box.close();box.replaceChildren();onDone(was,id);};
-    const move=settle(box,[{opacity:1,transform:'none'},{opacity:0,transform:'scale(1.03)'}],220);if(move){move.finished.then(close,close);}else close();
+    const close=()=>{box.close();box.replaceChildren();onDone(was,id);
+      // The app comes up around the map, as after the opening.
+      if(was==='first'){const root=document.documentElement;root.classList.add('entering');setTimeout(()=>root.classList.remove('entering'),1000);}};
+    const move=settle(box,[{opacity:1,transform:'none'},{opacity:0,transform:'scale(1.03)'}],260);if(move){move.finished.then(close,close);}else close();
   }
   // With an account that already knows the bikes, there is nothing left to ask.
   function join(page,step){openAccount(page,()=>{if(!cloud.account)return;if(step.part==='keep'){step.kept=true;go(1);}else if(state.bikes.length)skip();else show(0);});}
@@ -122,7 +124,7 @@ export function createWelcome({onDone}){
   }
   function roads(){return wishes(draft.bike,draft.roads,(name,value)=>{draft.roads[name]=draft.asked.roads=value;});}
   function body(step){
-    if(step.part==='hello')return [make('div','hello',bicycle(),make('h2',{id:'welcome-title'},'Bienvenue sur BikeView'),make('p',null,'Des balades à vélo dans toute la Suisse, calculées pour votre vélo et la météo du moment.'),make('p','note','Quelques questions, puis un petit tour de l’app. Deux minutes, et vous pouvez tout passer.'))];
+    if(step.part==='hello')return [make('div','hello',bicycle(),make('h2',{id:'welcome-title'},'Bienvenue sur BikeView'),make('p',null,'Des balades à vélo dans toute la Suisse, calculées pour votre vélo et la météo du moment.'),make('p','note','Quelques questions, puis un petit tour de l’app. Deux minutes, et vous pouvez tout passer.'),unasked()&&make('button',{type:'button',class:'link',onclick(){window.bikeviewSettings.set('motion','full');this.remove();}},'Votre appareil réduit les animations. Les activer'))];
     if(step.part==='place'){const ok=place.state==='granted';return [make('div','tour',make('div',`sample where${ok?' found':''}`,make('i'),icon('here')),make('h2',{id:'welcome-title'},ok?'Position trouvée':'Votre position'),make('p',null,ok?'Le départ se placera tout seul, et l’app vous suivra sur le trajet.':'Elle place le départ toute seule et vous suit sur le trajet. Sans elle, vous cherchez un lieu ou touchez la carte.'),
       !ok&&make('p','note',place.state==='denied'?'Elle est bloquée pour l’instant. Vous pouvez le changer maintenant ou plus tard.':'Choisissez « Lorsque l’app est active » ou « Autoriser » : le navigateur s’en souviendra.'))];}
     if(step.part==='ask'){const {question}=step;return [make('header',null,make('h2',{id:'welcome-title'},question.title),make('p','note',question.text)),question.amount?amount(question.amount,question.id):question.roads?roads():options(question)];}
@@ -139,15 +141,20 @@ export function createWelcome({onDone}){
   function show(by){
     const all=steps(),step=all[at],bar=make('i'),asks=step.part==='ask';
     const before=box.querySelector('.bar i')?.style.transform??'scaleX(0)';
-    bar.style.transform=by?before:'scaleX(0)';
+    const pace=make('div','pace',bicycle()),old=by?box.querySelector('.step'):null,part=(at+1)/all.length,was=by?box.querySelector('.pace')?.style.transform:null,opening=!box.open;
+    bar.style.transform=before;pace.style.transform=was??(by||opening?'translateX(0)':`translateX(${part*100}%)`);
+    if(opening)bar.style.transform='scaleX(0)';
     const main=make('div','step',body(step)),label=step.part==='hello'?'Commencer':step.part==='rules'?'J’ai compris':last()?'Terminer':'Continuer';
     const needs=asks&&step.question.pick&&!draft.asked[step.question.id];
-    fill(box,make('div','bar',bar),
+    const spot=old?.getBoundingClientRect();
+    fill(box,make('div','road',make('div','bar',bar),pace),
       make('div','head',at>0?iconButton('back','Retour',()=>go(-1)):mode!=='first'&&mode!=='rules'?iconButton('close','Fermer',()=>box.close()):make('span','icon'),make('span','grow'),step.part!=='rules'&&make('button',{type:'button',class:'skip',onclick:skip},mode==='first'?'Tout passer':'Passer')),
       make('div','middle',main),
       make('div','foot',step.part==='place'&&place.state!=='granted'&&place.state!=='none'?[make('button',{type:'button',class:'main-action',onclick:locate},icon('here'),place.state==='denied'?'Voir comment l’autoriser':'Autoriser la position'),make('button',{type:'button',class:'quiet',onclick:()=>go(1)},'Plus tard')]:step.part==='keep'&&!cloud.account?[make('button',{type:'button',class:'main-action',onclick:()=>join('up',step)},'Créer un compte'),make('button',{type:'button',class:'quiet',onclick:()=>go(1)},'Plus tard')]:step.part==='hello'?[make('button',{type:'button',class:'main-action',onclick:()=>go(1)},label),!cloud.account&&make('button',{type:'button',class:'quiet',onclick:()=>join('in',step)},'J’ai déjà un compte')]:needs?make('button',{type:'button',class:'quiet',onclick:()=>go(1)},'Passer cette question'):make('button',{type:'button',class:'main-action',onclick:()=>go(1)},label)));
-    requestAnimationFrame(()=>requestAnimationFrame(()=>{bar.style.transform=`scaleX(${(at+1)/all.length})`;}));
-    if(by)settle(main,[{opacity:0,transform:`translateX(${by*44}px)`},{opacity:1,transform:'none'}],380);
+    if(old)depart(old,box,by,spot);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{bar.style.transform=`scaleX(${part})`;pace.style.transform=`translateX(${part*100}%)`;}));
+    // The title, the sentence, then each answer.
+    if(by||opening)file(main.querySelectorAll(':scope>header>*,:scope>.hello>*,:scope>.tour>*,:scope>:not(header,.hello,.tour,.answers),.answers>li'),by,{wait:opening?70:34});
     const picked=main.querySelector('[aria-pressed=true]');if(picked)picked.scrollIntoView({block:'center'});
     main.tabIndex=-1;main.focus({preventScroll:true});
   }

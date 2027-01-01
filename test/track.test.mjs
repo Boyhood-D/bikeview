@@ -113,3 +113,8 @@ test('waiting after riding the wrong way does not turn the bike around',()=>{
   assert.equal(go(430,0,8,41).state,'reverse');
   assert.equal(go(700,0,8,120).state,'on');
 });
+test('a kept place outside the line is refused',async()=>{
+  const {cleanKept}=await import('../web/track.js'),good={last:null,dist:50,top:50,low:50,ridden:60,covered:50,from:0,mark:50};
+  assert.ok(cleanKept(good,1000));
+  for(const bad of [{dist:9e4},{top:-5},{ridden:-1},{last:{time:Date.now()+1e7,position:{lon:7,lat:47}}}])assert.equal(cleanKept({...good,...bad},1000),null);
+});

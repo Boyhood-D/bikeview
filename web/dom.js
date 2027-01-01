@@ -23,6 +23,7 @@ const GIVEN=new Set(['Mon vélo','Mon vélo électrique','Mon vélo 45','Balade'
 export const named=name=>document.createTextNode(GIVEN.has(name)?say(name):name);
 
 const ICONS={
+  gear:['M12 8.800a3.200 3.200 0 1 0 0 6.400 3.200 3.200 0 0 0 0-6.400z','M10.100 3h3.800l.6 2.700 1.700 1 2.600-.9 1.900 3.300-2 1.900v2l2 1.900-1.900 3.300-2.600-.9-1.700 1-.6 2.700h-3.800l-.6-2.700-1.700-1-2.600.9-1.900-3.300 2-1.900v-2l-2-1.900 1.900-3.300 2.600.9 1.700-1z'],help:['M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z','M9.800 10a2.200 2.200 0 1 1 3.200 2c-.7.400-1 .8-1 1.500M12 16.200v.1'],
   globe:['M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z','M4 12h16M12 4q-7 8 0 16 7-8 0-16'],look:['M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z','M12 4v16M12 8h5M12 12h7M12 16h5'],lock:['M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3'],info:['M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z','M12 11v5M12 8v.1'],folder:['M4 7h6l2 2.500h8V19H4z'],motor:['M13 3 6 13h5l-1 8 8-11h-5z'],road:['M8 4 4 20M16 4l4 16M12 5v2.500M12 11v3M12 17.500v2.500'],scale:['M5 8h14l1.500 12h-17zM9 8a3 3 0 1 1 6 0'],
   leave:['M13 4H6v16h7','M11 12h9M16.500 8.500 20 12l-3.500 3.500'],close:['M6 6l12 12M18 6 6 18'],back:['M15 5l-7 7 7 7'],next:['M9 5l7 7-7 7'],plus:['M12 5v14M5 12h14'],minus:['M5 12h14'],
   loop:['M19 12a7 7 0 1 1-2.2-5.1','M17 3v4h-4'],way:['M6 19a2 2 0 1 0 0-.1M18 5a2 2 0 1 0 0-.1','M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7'],
@@ -72,6 +73,10 @@ export function toggle(label,on,change,note){
 export const opener=(mark,label,value,onclick)=>make('button',{type:'button',class:'row opener',onclick},icon(mark),make('strong',null,label),value&&make('small',null,value),icon('next'));
 export const field=(label,input,note)=>make('label','field',make('span',null,label),input,note&&make('small',null,note));
 // The way back comes before the title, the other actions after it.
+// Written again without losing the place of someone who uses the keyboard.
+export function steady(view,change){
+  const list=()=>[...view.querySelectorAll('button,input')],name=one=>one.type+(one.getAttribute('aria-label')??one.textContent),held=document.activeElement,was=view.contains(held)?name(held):null;change();if(was)list().find(one=>name(one)===was)?.focus({preventScroll:true});
+}
 export const head=(title,...actions)=>{const back=actions.flat().filter(one=>one?.classList?.contains('back'));return make('header','head',back,make('h2',null,title),actions.flat().filter(one=>!back.includes(one)));};
 export const iconButton=(name,label,onclick,props)=>make('button',{type:'button',class:name==='back'?'icon back':'icon','aria-label':label,title:label,onclick,...props},icon(name));
 // A few actions side by side, each with its picture and its name.
@@ -81,13 +86,15 @@ export const fold=(name,mark,title,value,open,...content)=>make('details',{class
 // Common values, one touch away.
 export const quick=(label,options,now,choose)=>make('div',{class:'quick',role:'group','aria-label':label},options.map(([value,text])=>make('button',{type:'button','data-value':value,'aria-pressed':String(value===now),onclick:()=>choose(value)},text)));
 
+export const buzz=pattern=>{if(window.bikeviewSettings.get('vibrate')==='on')navigator.vibrate?.(pattern);};
 let hide=0;
 export function toast(message,action){
   const box=$('toast'),button=$('toast-action');
   clearTimeout(hide);$('toast-text').textContent=french(say(message));
   button.hidden=!action;button.textContent=say(action?.label??'');
-  button.onclick=()=>{box.classList.remove('on');action?.run();};
-  box.classList.add('on');hide=setTimeout(()=>box.classList.remove('on'),action?8000:4200);
+  const leave=()=>{clearTimeout(hide);box.classList.remove('on');button.onclick=null;};
+  button.onclick=()=>{leave();action?.run();};
+  box.classList.add('on');hide=setTimeout(leave,action?8000:4200);
 }
 export function ask(title,text,label='Continuer'){
   return new Promise(done=>{

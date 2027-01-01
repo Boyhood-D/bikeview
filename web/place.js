@@ -1,24 +1,30 @@
 // Where the phone is. Asked as soon as the app opens; what was allowed once is used at once the next times.
 export const place={last:null,state:'prompt'};
 const tell=()=>dispatchEvent(new Event('placechange'));
+// An answer that comes late never replaces a newer position.
+export function remember(spot){if(!(place.last?.time>spot.time))place.last=spot;return place.last;}
+let watched=null;
 async function permission(){
   try{
     const answer=await navigator.permissions.query({name:'geolocation'});
-    answer.onchange=()=>{place.state=answer.state;tell();if(answer.state==='granted')find().catch(()=>{});};
+    if(watched)watched.onchange=null;watched=answer;
+    answer.onchange=()=>{place.state=answer.state;if(answer.state==='denied')place.last=null;tell();if(answer.state==='granted')find().catch(()=>{});};
     return answer.state;
   }catch{return null;}
 }
-let asking=null;
+const asking={};
 export function find({fresh=false}={}){
   if(!navigator.geolocation){place.state='none';return Promise.reject(Object.assign(Error('No position'),{code:2}));}
-  return asking??=new Promise((done,fail)=>navigator.geolocation.getCurrentPosition(({coords,timestamp})=>{
-    place.last={lon:coords.longitude,lat:coords.latitude,accuracy:coords.accuracy,time:timestamp};place.state='granted';done(place.last);tell();
+  // A fresh position is its own question: one already under way may answer with an older place.
+  return asking[fresh]??=new Promise((done,fail)=>navigator.geolocation.getCurrentPosition(({coords,timestamp})=>{
+    place.state='granted';done(remember({lon:coords.longitude,lat:coords.latitude,accuracy:coords.accuracy,time:timestamp}));tell();
   },async error=>{
     // A question that was only closed can be asked again; a refusal is kept by the browser.
     // Allowed here and refused all the same: the phone itself keeps its position switched off.
     if(error.code===1)place.state=await permission()==='prompt'?'prompt':'denied';
+    if(place.state==='denied')place.last=null;
     fail(error);tell();
-  },{enableHighAccuracy:true,timeout:15000,maximumAge:fresh?0:60000})).finally(()=>{asking=null;});
+  },{enableHighAccuracy:true,timeout:15000,maximumAge:fresh?0:60000})).finally(()=>{asking[fresh]=null;});
 }
 // At the opening: read at once when allowed, asked when it was never answered, left alone when refused.
 export async function opening(ready){

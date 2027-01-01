@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.0 bêta · 2027-01-01
+
+- **Réglages** has its own place in the menu, with a gear, to the right of **Profil**. Its pages are sorted by subject, each with its current value.
+- New settings: satellite photos of swisstopo, road wishes for the next searches, zoom buttons, vibration before a turn, and help with the emergency numbers.
+- The map zooms smoothly with the wheel, the buttons and a double tap. Quick taps add up, and a double tap no longer places a point.
+- The questionnaire, the profile, the account and the menu move gently from one page to the next. A small bicycle rides along the progress bar. Everything stops when nothing happens.
+- Animations can be switched on even when the device asks to reduce them.
+- The back key of an Android phone goes up one step instead of leaving the app.
+- During a ride: the emergency position follows you, old directions no longer stay on screen when the signal is lost, and the climb and time left are counted from where you are. A GPS jump no longer adds distance.
+- Two windows, a full device or a damaged copy can no longer lose or double a ride.
+- Closures that cross a route between two of its points are found.
+- Lighter: fewer redraws during a workout, a search or a move of the panel, and no requests for photos outside Switzerland.
+
 ## 0.5.0 bêta · 2027-01-01
 
 - An optional free account, with an email address and a password. Your profile, bikes, photos, rides, log and settings are saved by themselves and come back on another phone or after clearing the app.

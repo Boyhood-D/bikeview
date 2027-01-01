@@ -17,9 +17,10 @@ export function near(points,position,limit){
 }
 
 // A place kept on the device is checked like everything else that is read back.
-export function cleanKept(kept){
+export function cleanKept(kept,end=Infinity){
   const numbers='top low ridden covered from mark'.split(' '),last=kept?.last,sure=value=>typeof value==='number'&&Number.isFinite(value);
   if(!kept||!numbers.every(name=>sure(kept[name]))||!(kept.dist===null||sure(kept.dist))||last&&!(sure(last.time)&&sure(last.position?.lon)&&sure(last.position?.lat)))return null;
+  if('top low from mark dist'.split(' ').some(name=>kept[name]<0||kept[name]>end+1)||kept.ridden<0||kept.ridden>2e6||kept.covered<0||last&&!(last.time<=Date.now()+6e4))return null;
   return {last:last?{time:last.time,position:{lon:last.position.lon,lat:last.position.lat}}:null,dist:kept.dist,...Object.fromEntries(numbers.map(name=>[name,kept[name]]))};
 }
 const NAP=30;
@@ -39,7 +40,7 @@ export function createTracker(route,{speed=5,kept=null}={}){
     // Jitter while standing still adds nothing; no rider covers 25 metres in a second.
     const real=moved>Math.max(12,accuracy);
     const nap=seconds>NAP;
-    if(!nap&&real&&moved<Math.max(60,seconds*25))ridden+=moved;
+    if(!nap&&real&&moved<seconds*25+Math.max(5,accuracy))ridden+=moved;
     if(!last||real||nap)last={position,time};
     const limit=Math.max(35,Math.min(60,20+accuracy*1.5)),{found,best}=near(points,position,limit);
     if(dist===null){

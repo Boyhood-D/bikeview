@@ -152,6 +152,8 @@ function surfaces(messages,distance) {
     if (grounds.at(-1)?.kind===kind) grounds.at(-1).to=sum
     else grounds.push({to:sum,kind})
   }
+  // Much longer than the line: it belongs to another way.
+  if (sum>distance*1.1) return {surfaces:{paved:0,gravel:0,rough:0,unknown:1},grounds:[{to:distance,kind:'unknown'}]}
   // The table and the line are measured apart: a small gap is spread, a large one is not known.
   const close=sum>=distance*.97, whole=close ? sum : distance
   if (!close) grounds.push({to:distance,kind:'unknown'})
@@ -179,12 +181,24 @@ export function toGpx(name,{points,heights}) {
 export function fromGpx(text) {
   if (typeof text!=='string'||text.length>10000000||new TextEncoder().encode(text).length>10000000)
     throw Error('Fichier GPX illisible ou supérieur à 10 Mo')
+  // What is commented out is not part of the track.
+  const plain=[]
+  for (let at=0;at<text.length;) {
+    const next=text.indexOf('<!',at)
+    if (next<0) { plain.push(text.slice(at)); break }
+    plain.push(text.slice(at,next))
+    const close=text.startsWith('<!--',next)?'-->':text.startsWith('<![CDATA[',next)?']]>':'>', end=text.indexOf(close,next)
+    if (end<0) break
+    at=end+close.length
+  }
+  text=plain.join('')
   // Tracks come before planned routes: a file often holds both, for the same ride.
   const parts=[], tags=/<(?:[\w.-]+:)?(trkseg|trkpt|rtept|rte|ele)\b([^<>]*)>/gi
   let current, part=null, count=0
   for (const match of text.matchAll(tags)) {
     const tag=match[1].toLowerCase()
     if (tag==='trkseg'||tag==='rte') {
+      if (parts.length>=60000) throw Error('Trop de points GPX')
       parts.push(part={track:tag==='trkseg',coords:[]})
       current=null
       continue

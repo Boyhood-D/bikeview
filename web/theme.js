@@ -1,7 +1,7 @@
 // Runs before the first paint, so a chosen theme never flashes.
 (()=>{
   const root=document.documentElement,system=matchMedia('(prefers-color-scheme: dark)'),still=matchMedia('(prefers-reduced-motion: reduce)');
-  const choices={theme:['auto','light','dark'],motion:['auto','full','reduced'],text:['normal','large'],opening:['on','off'],line:['slope','ground'],lang:['auto','fr','de','it','en'],voice:['off','on'],awake:['off','on'],overlay:['off','on']};
+  const choices={theme:['auto','light','dark'],motion:['auto','full','reduced'],text:['normal','large'],opening:['on','off'],line:['slope','ground'],lang:['auto','fr','de','it','en'],voice:['off','on'],awake:['off','on'],overlay:['off','on'],base:['plan','satellite'],zoom:['on','off'],vibrate:['on','off']};
   const settings=Object.fromEntries(Object.entries(choices).map(([name,values])=>[name,values[0]]));
   try{
     const raw=localStorage.getItem('bikeview-settings'),kept=raw?.length<4096?JSON.parse(raw):null;
@@ -11,7 +11,7 @@
     const dark=settings.theme==='auto'?system.matches:settings.theme==='dark',was=root.dataset.theme;
     root.dataset.theme=dark?'dark':'light';
     root.dataset.motion=settings.motion==='reduced'||settings.motion==='auto'&&still.matches?'reduced':'full';
-    root.dataset.text=settings.text;
+    root.dataset.text=settings.text;root.dataset.zoom=settings.zoom;
     document.querySelector('meta[name=theme-color]').content=dark?'#0f1b16':'#dce8d8';
     if(was&&was!==root.dataset.theme)dispatchEvent(new Event('themechange'));
   }
@@ -29,6 +29,7 @@
     const other=settings[name]!==value;settings[name]=value;apply();
     try{localStorage.setItem('bikeview-settings',JSON.stringify(settings));}catch{}
     if(other)dispatchEvent(new Event('localchange'));
+    if(name==='base'&&other)dispatchEvent(new Event('basechange'));
     if(name==='line')dispatchEvent(new CustomEvent('linechange',{detail:value}));
   }};
 })();

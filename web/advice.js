@@ -58,7 +58,7 @@ export function bestStarts(read,timeAt,seconds,now=Date.now(),secondsIn=()=>seco
       tried.push({start:new Date(at),score:comfort(weather.hours),hours:weather.hours})
     }
     // Another wind makes another duration: the ride must still be over before dark.
-    const best=tried.sort((a,b)=>b.score-a.score||a.start-b.start).slice(0,4).find(({start,hours})=>+start+secondsIn({hours},start)*1000<set-18e5)
+    const best=tried.sort((a,b)=>b.score-a.score||a.start-b.start).find(({start,hours})=>+start+secondsIn({hours},start)*1000<set-18e5)
     if(best) found.push(best)
   }
   return found.slice(0,3)
@@ -66,7 +66,7 @@ export function bestStarts(read,timeAt,seconds,now=Date.now(),secondsIn=()=>seco
 
 export function suggest(rides,level) {
   const recent=rides.filter(r=>Number.isFinite(r?.distance)&&r.distance>0).slice(-4)
-  const mean=(key,fallback)=>recent.length?recent.reduce((s,r)=>s+(Number.isFinite(r[key])?r[key]:0),0)/recent.length:fallback
+  const mean=(key,fallback)=>{const known=recent.map(r=>r[key]).filter(Number.isFinite);return known.length?known.reduce((s,x)=>s+x,0)/known.length:fallback}
   const distance=Math.round(mean('distance',level*10000)*(recent.length?1.05:1)/100)*100
   const climb=Math.round(mean('ascent',level*100))
   return {distance,climb,text:'Visez environ '+(distance/1000).toLocaleString(locale())+' km et '+climb+' m de montée à allure confortable. Écourtez si besoin.'}

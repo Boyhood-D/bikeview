@@ -1,6 +1,7 @@
 // Every outside service is called from here, with a time limit, a size limit and a way to give up.
 import {inside,goesAbroad,fence,anchors} from './border.js';
 import {language,say} from './lang.js';
+import {near as project} from './track.js';
 import {parseRoute,haversine,bearing,samples} from './route.js';
 import {VALHALLA,costingFor,question,wayQuestion,featureOf,withWays,shapes,around,detour} from './router.js';
 
@@ -84,7 +85,7 @@ let ours=null,refused=-Infinity;
 const ourProfile=()=>ours??=(async()=>{
   // A service too busy to take it is not asked again at every step.
   if(Date.now()-refused<3e5)throw Error('Profile refused a moment ago');
-  const text=await (await fetch(new URL('bike.txt',import.meta.url))).text(),{ok,text:answer}=await load(PROFILE,{body:text,wait:6000,limit:1e5}),{profileid,error}=JSON.parse(answer);
+  const text=(await load(new URL('bike.txt',import.meta.url),{wait:6000,limit:1e5})).text,{ok,text:answer}=await load(PROFILE,{body:text,wait:6000,limit:1e5}),{profileid,error}=JSON.parse(answer);
   if(!ok||error||!/^custom_\d+$/.test(profileid))throw Error('Profile refused: '+error);
   return profileid;
 })().catch(error=>{ours=null;if(!/a moment ago/.test(error.message))refused=Date.now();throw error;});
@@ -110,7 +111,7 @@ export function waysOf(data){
     const way=String(row?.[tags]??''),size=Number(row?.[length])||0;
     if(/highway=(path|footway|pedestrian|steps|track|bridleway)/.test(way)&&!/(mofa|moped)=(yes|designated)/.test(way)||/(mofa|moped)=no/.test(way))total.path+=size;
     if(/route=ferry/.test(way))total.ferry+=size;
-    if(/highway=(primary|trunk)(\s|$)/.test(way)&&!/cycleway/.test(way))total.main+=size;
+    if(/highway=(primary|trunk)(\s|$)/.test(way)&&!/cycleway(:\w+)?=(?!no\b)/.test(way))total.main+=size;
     if(/highway=(trunk|primary|secondary|tertiary)(_link)?(\s|$)/.test(way)&&!/cycleway(:\w+)?=track/.test(way))total.cars+=size;
     if(/highway=(track|path|bridleway)/.test(way))total.field+=size;
     if(/highway=cycleway|cycleway(:\w+)?=(lane|track)|route_bicycle_\w+=yes/.test(way))total.cycle+=size;
@@ -133,7 +134,8 @@ export function withoutSpurs(data){
     if(back!==undefined){if(along[back]-along[i]>1)cuts.push([i,back]);i=back;}
   }
   if(!cuts.length)return data;
-  const cutAt=i=>cuts.find(([from,to])=>i>from&&i<=to),kept=raw.map((_,i)=>i).filter(i=>!cutAt(i)),place=new Map(kept.map((old,i)=>[old,i]));
+  const gone=new Uint8Array(raw.length);for(const [from,to] of cuts)gone.fill(1,from+1,to+1);
+  const cutAt=i=>gone[i]===1,kept=raw.map((_,i)=>i).filter(i=>!cutAt(i)),place=new Map(kept.map((old,i)=>[old,i]));
   const lost=cuts.reduce((sum,[from,to])=>sum+along[to]-along[from],0),joined=new Set(cuts.map(([from])=>from));
   const hints=(Array.isArray(props.voicehints)?props.voicehints:[]).filter(hint=>Array.isArray(hint)&&place.has(hint[0])&&!joined.has(hint[0])).map(([index,...rest])=>[place.get(index),...rest]);
   for(const [from,to] of cuts){
@@ -142,20 +144,20 @@ export function withoutSpurs(data){
     if(Math.abs(angle)>=40)hints.push([place.get(from),0,0,0,Math.round(angle)]);
   }
   // Each row of the table ends at one of the points, in order.
-  let messages=props.messages,cursor=0;
+  let messages=props.messages,cursor=0,looks=2e6;
   if(Array.isArray(messages?.[0])){
     const [x,y]=['Longitude','Latitude'].map(name=>messages[0].indexOf(name)),micro=value=>Math.round(value*1e6);
     messages=messages.filter((row,n)=>{
       if(!n||!Array.isArray(row))return true;
-      let i=cursor;while(i<raw.length&&(micro(raw[i].lon)!==Number(row[x])||micro(raw[i].lat)!==Number(row[y])))i++;
-      if(i===raw.length)return true;
+      let i=cursor;while(i<raw.length&&looks-->0&&(micro(raw[i].lon)!==Number(row[x])||micro(raw[i].lat)!==Number(row[y])))i++;
+      if(i===raw.length||looks<=0)return true;
       cursor=i;return !cutAt(i);
     });
   }
   const length=Number(props['track-length']);
   return {features:[{geometry:{coordinates:kept.map(i=>coords[i])},properties:{...props,messages,voicehints:hints.sort((a,b)=>a[0]-b[0]),'track-length':length>0?length*(1-lost/total):undefined}}]};
 }
-const pause=(time,signal)=>new Promise((done,fail)=>{const timer=setTimeout(done,time);signal?.addEventListener('abort',()=>{clearTimeout(timer);fail(signal.reason);},{once:true});});
+const pause=(time,signal)=>new Promise((done,fail)=>{if(signal?.aborted){fail(signal.reason);return;}const timer=setTimeout(done,time);signal?.addEventListener('abort',()=>{clearTimeout(timer);fail(signal.reason);},{once:true});});
 async function routed(values,signal,{own,spare},{tidy=value=>value}={}){
   const ask=chosen=>load(link(ROUTER,{format:'geojson',alternativeidx:0,timode:2,...values,...chosen}),{signal,wait:20000,limit:2e7}),read=({ok,text})=>ok&&text.trimStart().startsWith('{');
   let answer=null,plain=false;
@@ -197,6 +199,7 @@ async function athome(stops,first,signal,chosen,options){
 // or when the way has to be led around the border.
 let free=0;
 async function asked(path,body,signal){
+  signal?.throwIfAborted();
   const now=Date.now(),wait=Math.max(0,free-now);free=now+wait+1050;
   if(wait)await pause(wait,signal);
   const {ok,status,text}=await load(VALHALLA+path,{signal,body:JSON.stringify(body),wait:9000,limit:2e7,named:true});
@@ -335,19 +338,18 @@ export async function forecast(route,start,timeAt,{signal}={}){
       return read?[{time,dist:point.dist,ele:point.ele,...read}]:[];
     });
     if(!hours.length)throw new Trouble('Aucune prévision pour cette heure.');
-    return {hours,night:end>sunset-18e5||start.getTime()<sunrise,sunset:sunset>0?new Date(sunset):null};
+    return {hours,night:!(sunset>0)||end>sunset-18e5||start.getTime()<sunrise,sunset:sunset>0?new Date(sunset):null};
   };
   return Object.assign(timeAt=>read(timeAt,start),{at:read,suns,places:places.length});
 }
 
 // Around the route
+const linesOf=value=>!Array.isArray(value?.[0])?[[value]]:Array.isArray(value[0][0])?value.flatMap(linesOf):[value];
 const flat=value=>Array.isArray(value?.[0])?value.flatMap(flat):[value];
 const traces=new WeakMap();
 function near(route,lon,lat){
   if(!traces.has(route))traces.set(route,samples(route.points,Math.min(900,Math.max(40,Math.round(route.distance/60)))));
-  let gap=Infinity,dist=0;
-  for(const point of traces.get(route)){const far=haversine(point,{lon,lat});if(far<gap){gap=far;dist=point.dist;}}
-  return {gap,dist};
+  return project(traces.get(route),{lon,lat},0).best;
 }
 export async function stationsNear(route,{signal}={}){
   const count=Math.min(7,Math.max(2,Math.ceil(route.distance/7000))),found=new Map();
@@ -368,8 +370,13 @@ export async function closuresNear(route,{signal}={}){
   const {results=[]}=await json(identify({geometry:[west,south,east,north].map(value=>value.toFixed(4)),geometryType:'esriGeometryEnvelope',layers:'all:ch.astra.veloland-sperrungen_umleitungen,ch.astra.mountainbikeland-sperrungen_umleitungen',returnGeometry:true,geometryFormat:'geojson',limit:100}),{signal,limit:5e6,keep:true});
   const seen=new Set();
   return results.flatMap(({id,geometry,properties:p})=>{
-    const spots=flat(geometry?.coordinates??geometry?.geometries?.flatMap(part=>part.coordinates)??[]).filter(point=>Number.isFinite(point?.[0])),step=Math.ceil(spots.length/60);
-    if(seen.has(id)||!spots.some(([lon,lat],i)=>i%step===0&&near(route,lon,lat).gap<80))return [];
+    const lines=(geometry?.geometries??[geometry]).flatMap(part=>linesOf(part?.coordinates)).map(line=>line.filter(point=>Number.isFinite(point?.[0])));
+    // A straight closure can cross the ride between two of its points: each line is read every 100 metres at least.
+    const dense=lines.flatMap(line=>line.flatMap(([lon,lat],i)=>{
+      const [x,y]=line[i+1]??[lon,lat],parts=Math.min(300,Math.max(1,Math.ceil(haversine({lon,lat},{lon:x,lat:y})/100)));
+      return Array.from({length:parts},(_,n)=>[lon+(x-lon)*n/parts,lat+(y-lat)*n/parts]);
+    })),step=Math.ceil(dense.length/2000);
+    if(seen.has(id)||!dense.some(([lon,lat],i)=>i%step===0&&near(route,lon,lat).gap<80))return [];
     seen.add(id);
     const own=name=>p?.[name+'_'+language()]||p?.[name+'_fr'];
     // Read when shown: the language may change in the meantime.

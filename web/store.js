@@ -16,7 +16,9 @@ function open(){
   return opening??=new Promise((done,fail)=>{
     const request=indexedDB.open('bikeview',3);
     request.onupgradeneeded=()=>{for(const name of ['rides','photos','log','trip','sync'])if(!request.result.objectStoreNames.contains(name))request.result.createObjectStore(name,{keyPath:'id'});};
-    request.onsuccess=()=>{request.result.onversionchange=()=>{request.result.close();opening=null;};done(request.result);};
+    // Another window still holds an older version: said at once instead of waiting for ever.
+    let late=false;request.onblocked=()=>{late=true;opening=null;fail(Error('Storage is held by another window'));};
+    request.onsuccess=()=>{if(late){request.result.close();return;}request.result.onversionchange=()=>{request.result.close();opening=null;};done(request.result);};
     request.onerror=()=>{opening=null;fail(request.error);};
   });
 }
@@ -44,13 +46,16 @@ async function alter(tables,work){
 export const put=(table,value)=>alter([table],change=>{change.objectStore(table).put(value);note(change,table,value.id);}).then(()=>{if(KEPT.includes(table))told();});
 export const remove=(table,id)=>alter([table],change=>{change.objectStore(table).delete(id);note(change,table,id,true);}).then(()=>{if(KEPT.includes(table))told();});
 // From the account: written without a note, and never over a change that was not sent yet.
-export const take=(table,id,value)=>alter([table],change=>{change.objectStore('sync').get(table+'_'+id).onsuccess=({target})=>{if(target.result)return;const store=change.objectStore(table);value?store.put(value):store.delete(id);};});
+export const take=(table,id,value)=>value&&value.id!==id?Promise.reject(Error('Another record')):alter([table],change=>{change.objectStore('sync').get(table+'_'+id).onsuccess=({target})=>{if(target.result)return;const store=change.objectStore(table);value?store.put(value):store.delete(id);};});
 // Sent: the note goes, unless the record changed again meanwhile.
 export const sent=one=>alter([],change=>{const store=change.objectStore('sync');store.get(one.id).onsuccess=({target})=>{if(target.result?.n===one.n)store.delete(one.id);};});
 // A new account on this device: what it does not hold yet has to be sent.
 export const noteAll=known=>alter(KEPT,change=>{for(const kind of KEPT)change.objectStore(kind).getAllKeys().onsuccess=({target})=>{for(const local of target.result)if(!known.has(kind+'_'+local))note(change,kind,local);};});
 // The ride under way becomes an entry of the log, in one step.
-export const finish=entry=>alter(['log','trip'],change=>{change.objectStore('log').put(entry);change.objectStore('trip').delete('now');note(change,'log',entry.id);}).then(told);
+// Another ride that started meanwhile is left alone.
+export const finish=entry=>alter(['log','trip'],change=>{const trips=change.objectStore('trip'),log=change.objectStore('log');log.getKey(entry.id).onsuccess=({target})=>{if(target.result===undefined)log.put(entry);};trips.get('now').onsuccess=({target})=>{if((target.result?.session??entry.id)===entry.id)trips.delete('now');};note(change,'log',entry.id);}).then(told);
+// A ride already in the log never comes back as one under way, whatever another window writes.
+export const holdTrip=trip=>alter(['log','trip'],change=>{change.objectStore('log').getKey(trip.session).onsuccess=({target})=>{if(target.result===undefined)change.objectStore('trip').put(trip);};});
 // Several records at once: all of them are kept, or none. What is already there stays as it is.
 export async function add(tables){
   const names=Object.keys(tables),base=await open();let added=0,known=0;
@@ -61,29 +66,31 @@ export async function add(tables){
   });
 }
 export async function erase(){
-  for(const table of ['rides','photos','log','trip','sync'])await run(table,'readwrite',store=>store.clear());
+  const tables=['rides','photos','log','trip','sync'];await alter(tables,change=>{for(const table of tables)change.objectStore(table).clear();});
   for(const name of Object.keys(localStorage))if(name.startsWith(KEY))localStorage.removeItem(name);
 }
 
 // What is read back is checked: an old or damaged copy never breaks the page.
-const between=(value,low,high,fallback)=>value===null||value===undefined||value===''?fallback:Number.isFinite(value=Number(value))?Math.min(high,Math.max(low,value)):fallback;
+const between=(value,low,high,fallback)=>typeof value!=='number'&&typeof value!=='string'||value===''?fallback:Number.isFinite(value=Number(value))?Math.min(high,Math.max(low,value)):fallback;
+const text=value=>typeof value==='string'?value:'';
 const among=(value,list)=>list.includes(value)?value:list[0];
 const GROUNDS=['paved','gravel','rough','unknown'];
 export const KINDS=['e25','e45','muscle'],TYPES=['trekking','city','road','gravel','mtb','cargo'],MOTORS=['mid','rear','front'];
 export function cleanBike(bike){
   const kind=among(bike?.kind,KINDS),powered=kind!=='muscle',bosch=powered&&bike?.system==='bosch';
-  const drive=bosch?Object.hasOwn(DRIVES,bike.drive)&&DRIVES[bike.drive].kinds.includes(kind)?bike.drive:'unknown':null,system=bosch?'bosch':'other';
+  const drive=bosch?text(bike.drive)&&Object.hasOwn(DRIVES,bike.drive)&&DRIVES[bike.drive].kinds.includes(kind)?bike.drive:'unknown':null,system=bosch?'bosch':'other';
   const wh=between(bike?.battery?.wh,100,2000,500),model=bosch?BATTERIES.find(([name,size])=>name===bike.battery?.model&&size===wh)?.[0]??null:null;
   return {
-    id:typeof bike?.id==='string'&&/^[\w-]{1,79}$/.test(bike.id)?bike.id:crypto.randomUUID(),name:String(bike?.name??'').trim().slice(0,40)||'Mon vélo',kind,type:among(bike?.type,TYPES),
+    id:typeof bike?.id==='string'&&/^[\w-]{1,79}$/.test(bike.id)?bike.id:crypto.randomUUID(),name:text(bike?.name).trim().slice(0,40)||'Mon vélo',kind,type:among(bike?.type,TYPES),
     weight:between(bike?.weight,5,80,powered?24:13),factor:between(bike?.factor,.6,1.6,1),
     system,drive,battery:powered?{wh,model,health:between(bike?.battery?.health,.5,1,1),extra:driveOf({system,kind,drive})?.system==='smart'?EXTRAS.find(([,size])=>size===bike.battery?.extra)?.[1]??0:0}:null,
-    motor:powered?bosch?'mid':among(bike?.motor,MOTORS):null,mode:Object.hasOwn(modesOf({system,kind,drive}),bike?.mode)?bike.mode:'tour',
+    motor:powered?bosch?'mid':among(bike?.motor,MOTORS):null,mode:Object.hasOwn(modesOf({system,kind,drive}),text(bike?.mode))?bike.mode:'tour',
   };
 }
-const title=value=>String(value??'').trim().slice(0,80)||'Balade',ident=value=>typeof value==='string'&&/^[\w-]{1,79}$/.test(value);
+const title=value=>text(value).trim().slice(0,80)||'Balade',ident=value=>typeof value==='string'&&/^[\w-]{1,79}$/.test(value);
 // Only the sentences BikeView writes itself may be shown and read aloud on the road.
 const TURN=/^(Au rond-point, sortie \d{1,2}|Faites demi-tour|(Légèrement|Serrez|Virage serré|Tournez) à (gauche|droite))$/,MARKS=['left','right','turn','round'];
+const arrow=text=>/^Au rond/.test(text)?'round':/^Faites/.test(text)?'turn':/gauche$/.test(text)?'left':'right';
 // Rides kept by an older version have no place for each ground: they show it as not known.
 function cleanGrounds(list,end){
   const kept=[];let at=0;
@@ -96,17 +103,17 @@ export function cleanRide(ride){
   const points=[];
   for(const point of from){
     const {lon,lat,ele,dist}=point??{};
-    if(![lon,lat,ele,dist].every(Number.isFinite)||lon<5.5||lon>11||lat<45.5||lat>48||Math.abs(ele)>10000||dist<0||points.length&&dist<=points.at(-1).dist)return null;
+    if(![lon,lat,ele,dist].every(Number.isFinite)||lon<5.5||lon>11||lat<45.5||lat>48||Math.abs(ele)>10000||dist>2e6||(points.length?dist<=points.at(-1).dist:dist))return null;
     points.push({lon,lat,ele,dist});
   }
   const {surfaces,ways,turns,heights,grounds}=ride.route,end=points.at(-1).dist,part=value=>between(value,0,1,0),size=value=>between(value,0,end,0);
   return {id:ride.id,name:title(ride.name),date:between(ride.date,0,1e14,Date.now()),route:{points,distance:end,heights:heights!==false,...climb(points),
-    surfaces:{paved:part(surfaces?.paved),gravel:part(surfaces?.gravel),rough:part(surfaces?.rough),unknown:part(surfaces?.unknown??1)},ways:{path:size(ways?.path),main:size(ways?.main),cycle:size(ways?.cycle),cars:size(ways?.cars),field:size(ways?.field)},grounds:cleanGrounds(grounds,end),
-    turns:(Array.isArray(turns)?turns:[]).filter(turn=>Number.isFinite(turn?.dist)&&turn.dist>=0&&turn.dist<=end&&MARKS.includes(turn.icon)&&typeof turn.text==='string'&&TURN.test(turn.text)).map(({dist,icon,text})=>({dist,icon,text})).sort((a,b)=>a.dist-b.dist)}};
+    surfaces:{paved:part(surfaces?.paved),gravel:part(surfaces?.gravel),rough:part(surfaces?.rough),unknown:part(surfaces?.unknown??1)},ways:{path:size(ways?.path),main:size(ways?.main),cycle:size(ways?.cycle),cars:size(ways?.cars),field:size(ways?.field),ferry:size(ways?.ferry)},grounds:cleanGrounds(grounds,end),
+    turns:(Array.isArray(turns)?turns:[]).filter(turn=>Number.isFinite(turn?.dist)&&turn.dist>=0&&turn.dist<=end&&MARKS.includes(turn.icon)&&typeof turn.text==='string'&&TURN.test(turn.text)).map(({dist,text})=>({dist,icon:arrow(text),text})).sort((a,b)=>a.dist-b.dist)}};
 }
 export function cleanLog(ride){
   if(!ident(ride?.id)||![ride.date,ride.distance,ride.seconds].every(value=>Number.isFinite(value)&&value>=0)||ride.date>1e14||ride.distance>2e6||ride.seconds>1e7)return null;
-  return {id:ride.id,name:title(ride.name),date:ride.date,distance:ride.distance,ascent:between(ride.ascent,0,50000,0),seconds:ride.seconds,bikeId:ident(ride.bikeId)?ride.bikeId:null,used:Number.isFinite(ride.used)?between(ride.used,1,100,null):null};
+  return {id:ride.id,name:title(ride.name),date:ride.date,distance:ride.distance,ascent:ride.ascent===null?null:between(ride.ascent,0,50000,0),seconds:ride.seconds,bikeId:ident(ride.bikeId)?ride.bikeId:null,used:Number.isFinite(ride.used)?between(ride.used,1,100,null):null};
 }
 export const cleanRider=rider=>({weight:between(rider?.weight,30,200,70),level:Math.round(between(rider?.level,1,4,1)),luggage:between(rider?.luggage,0,60,3)});
 

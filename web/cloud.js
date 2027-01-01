@@ -128,7 +128,7 @@ const store=async(path,body,method)=>ask(BASE+path,{body,method,headers:{Authori
 const stamp=[{fieldPath:'changed',setToServerValue:'REQUEST_TIME'}],home=uid=>`${ROOT}/users/${uid}`;
 
 // The profile, the bikes and the choices are one small record. What changed here since the last time wins, the rest follows the account.
-const SETTINGS=['theme','motion','text','opening','line','lang','voice','awake','overlay'];
+const SETTINGS=['theme','motion','text','opening','line','lang','voice','awake','overlay','base','zoom','vibrate'];
 // The order of the fields means nothing.
 const plain=value=>Array.isArray(value)?value.map(plain):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,plain(value[key])])):value;
 const same=(a,b)=>JSON.stringify(plain(a))===JSON.stringify(plain(b));

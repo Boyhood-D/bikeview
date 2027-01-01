@@ -2,8 +2,10 @@
 import {Map as Base,Marker,setWorkerUrl,setTrustedTypesPolicy} from './vendor/maplibre-gl.mjs';
 import {$,make,icon,policy} from './dom.js';
 import {haversine} from './route.js';
+import {calm} from './motion.js';
 
-const STYLE='https://vectortiles.geo.admin.ch/styles/ch.swisstopo.lightbasemap.vt/style.json';
+const STYLES={plan:'https://vectortiles.geo.admin.ch/styles/ch.swisstopo.lightbasemap.vt/style.json',satellite:'https://vectortiles.geo.admin.ch/styles/ch.swisstopo.imagerybasemap.vt/style.json'};
+const base=()=>window.bikeviewSettings.get('base');
 const HOSTS=['https://vectortiles.geo.admin.ch/','https://vectortiles0.geo.admin.ch/','https://vectortiles1.geo.admin.ch/','https://vectortiles2.geo.admin.ch/','https://vectortiles3.geo.admin.ch/','https://vectortiles4.geo.admin.ch/','https://wmts.geo.admin.ch/'];
 const SWISS=[[5.95,45.82],[10.5,47.81]];
 // One hue that deepens with the climb. Flat ground and descents stay neutral.
@@ -11,7 +13,7 @@ export const SLOPES=[{from:-Infinity,label:'Moins de 3 % ou descente',light:'#4d
 export const slopeClass=percent=>SLOPES.findLastIndex(({from})=>percent>=from);
 // What is under the wheels: three hues told apart by everyone, and a broken line wherever it is not sealed.
 export const GROUNDS={paved:{label:'Goudronné',light:'#1a5fb4',dark:'#3d86dd'},gravel:{label:'Gravier',light:'#12a085',dark:'#1fb894'},rough:{label:'Terre, herbe ou pavés',light:'#a01f73',dark:'#c9408f'},unknown:{label:'Non renseigné',light:'#6b7780',dark:'#93a1ab'}};
-const dark=()=>document.documentElement.dataset.theme==='dark',calm=()=>document.documentElement.dataset.motion==='reduced';
+const dark=()=>document.documentElement.dataset.theme==='dark';
 
 // The night version of the official style: the same hues with their lightness turned over.
 function night(value){
@@ -30,11 +32,17 @@ function night(value){
 }
 const turned=(h,s,l,a)=>`hsla(${Math.round(h)},${Math.round(Math.min(s,.45)*70)}%,${Math.round(92-l*80)}%,${a})`;
 
-let official;
+const official={};
 async function style(){
-  official??=fetch(STYLE,{credentials:'omit'}).then(answer=>{if(!answer.ok)throw Error('No map');return answer.json();}).catch(error=>{official=null;throw error;});
-  const copy=structuredClone(await official);
-  if(dark())for(const layer of copy.layers)if(layer.paint)layer.paint=Object.fromEntries(Object.entries(layer.paint).map(([name,value])=>[name,/color/.test(name)?night(value):value]));
+  const name=base();
+  official[name]??=fetch(STYLES[name],{credentials:'omit'}).then(answer=>{if(!answer.ok)throw Error('No map');return answer.json();}).catch(error=>{official[name]=null;throw error;});
+  const copy=structuredClone(await official[name]);
+  // There are no photos far from Switzerland: they are not asked for.
+  for(const source of Object.values(copy.sources))if(source.type==='raster')source.bounds??=[5.14,45.4,11.47,48.23];
+  // Around the photos, the colour of a forest seen from above.
+  if(name==='satellite')for(const layer of copy.layers)if(layer.type==='background')layer.paint={'background-color':'#2c3a2c'};
+  // Photos keep their colours at night.
+  if(name==='plan'&&dark())for(const layer of copy.layers)if(layer.paint)layer.paint=Object.fromEntries(Object.entries(layer.paint).map(([name,value])=>[name,/color/.test(name)?night(value):value]));
   return copy;
 }
 const nothing={type:'FeatureCollection',features:[]};
@@ -53,7 +61,9 @@ export async function createMap({onPick,onMove,onTrouble}){
   setWorkerUrl(new URL('./vendor/maplibre-gl-worker.mjs',import.meta.url).href);
   let shown={routes:nothing,empty:nothing,way:nothing},overlay=false,room={left:40,right:40,top:60,bottom:60},me=null,pins=[],ready=false,mode='slope',drawn=null,growing=0;
   const empty={version:8,sources:{},layers:[{id:'background',type:'background',paint:{'background-color':dark()?'#182027':'#eef1f2'}}]};
-  const map=new Base({container:$('map'),style:empty,bounds:SWISS,fitBoundsOptions:{padding:24},maxBounds:[[0,40],[16,53]],minZoom:5,maxZoom:18,attributionControl:false,pitchWithRotate:false,dragRotate:false,
+  const map=new Base({container:$('map'),style:empty,bounds:SWISS,fitBoundsOptions:{padding:24},maxBounds:[[0,40],[16,53]],minZoom:5,maxZoom:18,attributionControl:false,pitchWithRotate:false,dragRotate:false,scrollZoom:false,refreshExpiredTiles:false,
+    // Beyond two dots per pixel nothing looks sharper, and a phone draws twice as much.
+    pixelRatio:Math.min(devicePixelRatio||1,2),
     transformRequest:url=>HOSTS.some(host=>url.startsWith(host))||url.startsWith(location.origin+'/')||url.startsWith('blob:')?{url}:{url:location.origin+'/blocked'}});
   map.touchZoomRotate.disableRotation();map.keyboard.disableRotation();
   const shade=()=>dark()?'dark':'light',colour=()=>['match',['get','tone'],...SLOPES.flatMap((slope,i)=>['s'+i,slope[shade()]]),...Object.entries(GROUNDS).flatMap(([kind,ground])=>[kind,ground[shade()]]),'#888'];
@@ -76,12 +86,42 @@ export async function createMap({onPick,onMove,onTrouble}){
   }
   map.on('style.load',()=>{layers();ready=true;});
   // The page does not wait for the map: on a slow network everything else can already be used.
-  style().then(next=>map.setStyle(next,{diff:false})).catch(()=>onTrouble());
   map.on('error',event=>{if(/style|sprite|glyph/i.test(event.error?.message??''))onTrouble();});
-  addEventListener('themechange',async()=>{try{const next=await style();ready=false;map.setStyle(next,{diff:false});}catch{}});
+  let turn=0;
+  async function restyle(){const mine=++turn;try{const next=await style();if(mine===turn){ready=false;map.setStyle(next,{diff:false});}}catch{if(mine===turn)onTrouble();}}
+  addEventListener('themechange',restyle);addEventListener('basechange',restyle);restyle();
+  // The wheel and the buttons only set where the zoom goes. A spring without bounce takes the map there, as in RailView:
+  // it starts softly, and another turn or tap goes on at the speed the map already has.
+  let going=null;
+  const paceOf=({push,speed,pull,began})=>{const t=performance.now()-began;return (speed-pull*push*t)*Math.exp(-pull*t);};
+  function zoomTo(target,around,time){
+    const from=map.getZoom(),to=Math.max(map.getMinZoom(),Math.min(map.getMaxZoom(),target)),gap=from-to;
+    if(Math.abs(gap)<.002)return;
+    const pull=2/time,now=going?paceOf(going):0,speed=now*gap<0?-Math.sign(gap)*Math.min(Math.abs(now),pull*Math.abs(gap)):0,push=speed+pull*gap,duration=calm()?0:4*time;
+    going={to,push,speed,pull,began:performance.now()};
+    // The map would ask the device again: the choice made in the settings already decided.
+    map.easeTo({essential:true,zoom:to,around,duration,easeId:'spring',easing:part=>{const t=part*duration;return part>=1?1:1-(gap+push*t)*Math.exp(-pull*t)/gap;}});
+  }
+  const goal=()=>going?.to??map.getZoom();
+  // The middle of what the panel leaves free.
+  const middle=()=>{const {clientWidth:width,clientHeight:height}=map.getContainer();return map.unproject([(room.left+width-room.right)/2,(room.top+height-room.bottom)/2]);};
+  map.on('moveend',()=>{if(!map.isZooming())going=null;});
+  for(const type of ['dragstart','touchstart'])map.on(type,()=>{going=null;});
+  map.getCanvasContainer().addEventListener('wheel',event=>{
+    event.preventDefault();
+    const amount=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?200:1);if(!amount)return;
+    // A mouse turns in notches, a trackpad sends small steps that are already smooth.
+    const fine=Math.abs(amount)<50,step=-Math.max(-120,Math.min(120,amount))*(event.ctrlKey&&fine?.0144:.0032),box=map.getContainer().getBoundingClientRect();
+    onMove();zoomTo(goal()+step,map.unproject([event.clientX-box.left,event.clientY-box.top]),fine?28:80);
+  },{passive:false});
+  // A double tap zooms: its first tap must not choose a place as well.
+  let tapped=0;
+  map.on('dblclick',event=>{event.preventDefault();clearTimeout(tapped);zoomTo(Math.round(goal())+(event.originalEvent.shiftKey?-1:1),event.lngLat,110);});
   map.on('click',event=>{
+    clearTimeout(tapped);if(event.originalEvent.detail>1)return;
     const other=ready&&map.getLayer('hit')?map.queryRenderedFeatures(event.point,{layers:['hit']})[0]:null;
-    onPick({lon:event.lngLat.lng,lat:event.lngLat.lat},{route:other?.properties.index??null,span:.004*2**(14-map.getZoom())});
+    const spot={lon:event.lngLat.lng,lat:event.lngLat.lat},found={route:other?.properties.index??null,span:.004*2**(14-map.getZoom())};
+    tapped=setTimeout(()=>onPick(spot,found),other?0:240);
   });
   for(const type of ['dragstart','zoomstart'])map.on(type,event=>{if(event.originalEvent)onMove();});
   const fit=(points,instant)=>{
@@ -91,7 +131,7 @@ export async function createMap({onPick,onMove,onTrouble}){
     // The route starts below the key of its colours.
     if(!key.hidden)padding.top=Math.max(padding.top,key.offsetTop+key.offsetHeight+22);
     if(padding.top+padding.bottom>box.clientHeight-90)padding.bottom=Math.max(20,box.clientHeight-90-padding.top);
-    map.fitBounds([[w,s],[e,n]],{padding,maxZoom:15.5,duration:instant||calm()?0:700});
+    map.fitBounds([[w,s],[e,n]],{essential:true,padding,maxZoom:15.5,duration:instant||calm()?0:700});
   };
   function segments(route,main,index){
     // Slopes are read over about 100 metres, so that one noisy point does not colour the line.
@@ -153,10 +193,13 @@ export async function createMap({onPick,onMove,onTrouble}){
       if(route&&move)fit(route.points);
     },
     pins(places){
+      const before=new Set(pins.map(({kind,lon,lat})=>[kind,lon,lat].join()));
       for(const {marker} of pins)marker.remove();
       pins=places.map(({lon,lat,kind,name,label,onclick})=>{
         const element=make(onclick?'button':'div',{class:'pin '+kind,title:name,'aria-label':name,...onclick&&{onclick:event=>{event.stopPropagation();onclick();}}},kind==='station'?icon('train'):label??'');
-        return {marker:new Marker({element}).setLngLat([lon,lat]).addTo(map),kind,lon,lat};
+        // MapLibre moves the holder: the pin inside is free to drop in, when it is new.
+        if(!before.has([kind,lon,lat].join()))element.classList.add('fresh');
+        return {marker:new Marker({element:make('div','stand',element)}).setLngLat([lon,lat]).addTo(map),kind,lon,lat};
       });clear();
     },
     me(position){
@@ -173,8 +216,8 @@ export async function createMap({onPick,onMove,onTrouble}){
       api.spot??=new Marker({element:make('div','spot')}).setLngLat([point.lon,point.lat]).addTo(map);api.spot.setLngLat([point.lon,point.lat]);
     },
     // An offset, not a padding: MapLibre keeps a padding and would add it to the next one.
-    centre({lon,lat},zoom=14){map.easeTo({center:[lon,lat],zoom:Math.max(zoom,Math.min(map.getZoom(),17)),offset:[(room.left-room.right)/2,(room.top-room.bottom)/2],duration:calm()?0:600});},
-    zoom(step){map.easeTo({zoom:map.getZoom()+step,duration:calm()?0:250});},
+    centre({lon,lat},zoom=14){map.easeTo({essential:true,center:[lon,lat],zoom:Math.max(zoom,Math.min(map.getZoom(),17)),offset:[(room.left-room.right)/2,(room.top-room.bottom)/2],duration:calm()?0:600});},
+    zoom(step){zoomTo(goal()+step,middle(),120);},
     overlay(on){overlay=on;if(map.getLayer('cycling'))map.setLayoutProperty('cycling','visibility',on?'visible':'none');},
     get close(){return map.getZoom()>=8;},
     whole(){map.fitBounds(SWISS,{padding:{top:room.top,bottom:room.bottom,left:16,right:16},duration:0});},

@@ -35,3 +35,18 @@ test('the profile is short, on one line, and empty when nothing is known',()=>{
   const me=cleanMe({name:'  Lina\n B ',bio:'x'.repeat(400),extra:1});
   assert.equal(me.name,'Lina B');assert.equal(me.bio.length,160);assert.deepEqual(Object.keys(me),['name','bio']);
 });
+test('strange values never stop the app, and an arrow always agrees with its sentence',()=>{
+  const odd={toString:null,valueOf:null};
+  assert.equal(cleanBike({name:odd,weight:odd,drive:odd,mode:odd,system:'bosch',kind:'e25'}).name,'Mon vélo');
+  assert.equal(cleanRide(ride({turns:[{dist:700,icon:'left',text:'Tournez à droite'}]})).route.turns[0].icon,'right');
+  assert.equal(cleanLog({id:'x',date:1,distance:4,seconds:2,ascent:null}).ascent,null);
+  assert.equal(cleanRide(ride({points:points.map(point=>({...point,dist:point.dist+500}))})),null);
+});
+test('GPX: a point in a comment is not ridden',()=>{
+  const line=`<trkseg>${pt('trkpt',47,400)}<!--${pt('trkpt',47.3,400)}-->${pt('trkpt',47.001,410)}</trkseg>`;
+  assert.equal(fromGpx(line).length,2);assert.throws(()=>fromGpx('<trkseg><!--'+line.slice(8)));
+});
+test('GPX: a comment sign inside a description hides nothing',()=>{
+  const track=`<trkseg>${pt('trkpt',47,400)}${pt('trkpt',47.001,410)}</trkseg>`;
+  assert.equal(fromGpx(`<desc><![CDATA[<!--]]></desc><trk>${track}</trk>`).length,2);
+});

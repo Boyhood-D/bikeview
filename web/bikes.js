@@ -6,7 +6,7 @@ import {WEIGHTS} from './welcome.js';
 import {state,cleanBike,get,put,remove} from './store.js';
 import {createProfile,ME,KIND,TYPE} from './profile.js';
 import {reach} from './energy.js';
-import {BATTERIES,DRIVES,driveOf,drivesBySystem,modesOf,modeName,modeText} from './systems.js';
+import {BATTERIES,driveOf,drivesBySystem,modesOf,modeName,modeText} from './systems.js';
 
 const MOTOR={mid:'Pédalier',rear:'Roue arrière',front:'Roue avant'};
 

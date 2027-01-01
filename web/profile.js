@@ -4,6 +4,7 @@ import {state,all,cleanLog,cleanMe,cleanRider} from './store.js';
 import {say,locale} from './lang.js';
 import {cat} from './mascot.js';
 import {driveOf} from './systems.js';
+import {settle} from './motion.js';
 import {accountCard} from './account.js';
 
 export const ME='me';
@@ -32,7 +33,7 @@ export function createProfile({view,photo,chooser,open,keep,add,onRides}){
       make('button',{type:'button',class:'quiet',onclick:onRides},'Voir toutes mes sorties')]:[];
   }
   // How far each bike went, once the log is read.
-  const gone=new Map(),distances=()=>{for(const [id,spot] of gone){const far=(log??[]).reduce((sum,one)=>one.bikeId===id?sum+one.distance:sum,0);spot.textContent=far?say('{0} parcourus',km(far)):'';}};
+  const gone=new Map(),distances=()=>{const sums=new Map();for(const {bikeId,distance} of log??[])sums.set(bikeId,(sums.get(bikeId)??0)+distance);for(const [id,spot] of gone){const far=sums.get(id);spot.textContent=far?say('{0} parcourus',km(far)):'';}};
   const bikes=()=>make('ul','rows',state.bikes.map(bike=>{
     const spot=icon('bike');const far=make('small','far');gone.set(bike.id,far);queueMicrotask(()=>photo(bike.id,spot,'thumb'));
     return make('li',null,make('button',{type:'button',class:'row',onclick(){state.chosen=bike.id;keep();open(bike.id);}},spot,
@@ -65,7 +66,7 @@ export function createProfile({view,photo,chooser,open,keep,add,onRides}){
       field('Prénom ou surnom',make('input',{type:'text',...write('name',30),autocomplete:'given-name'})),
       make('label','field',make('span',null,'Quelques mots sur vous'),bio,left),
       make('p','note','Tout est facultatif. Rien n’est partagé ni publié.'),
-      make('div','section',make('h3',null,'Mon niveau'),segments('Mon niveau',LEVELS,rider.level,value=>{state.rider=cleanRider({...state.rider,level:value});words.textContent=say(LEVEL_TEXT[value-1]);keep();}),words),
+      make('div','section',make('h3',null,'Mon niveau'),segments('Mon niveau',LEVELS,rider.level,value=>{state.rider=cleanRider({...state.rider,level:value});words.textContent=say(LEVEL_TEXT[value-1]);settle(words,[{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],280);keep();}),words),
       make('div','pair',amount('weight','Mon poids',30,200,'En kg, avec les habits'),amount('luggage','Bagages',0,60,'En kg, siège enfant compris')),
       make('p','note','Le poids sert seulement au calcul du temps et de la batterie.'));
   }
