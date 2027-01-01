@@ -1,10 +1,10 @@
 // The ride: where from, how far, and everything worth knowing before leaving.
 import {$,make,named,fill,icon,segments,head,iconButton,deeds,fold,quick,askText,toast,km,metres,duration,clock,day,num,download,fileName} from './dom.js';
 import {state,read,write,put} from './store.js';
-import {findPlaces,nameOf,planRoute,planLoops,forecast,stationsNear,closuresNear,officialAt,inSwitzerland,Trouble} from './services.js';
+import {findPlaces,nameOf,planRoute,planLoops,byEffort,forecast,stationsNear,closuresNear,officialAt,inSwitzerland,Trouble} from './services.js';
 import {ride,battery,timesOf,windOn} from './energy.js';
 import {modesOf,modeName,modeText} from './systems.js';
-import {clothing,difficulty,rules,comfort,bestStarts} from './advice.js';
+import {clothing,difficulty,relief,rules,comfort,bestStarts} from './advice.js';
 import {place,find} from './place.js';
 import {toGpx,haversine,bearing,pointAt} from './route.js';
 import {cat} from './mascot.js';
@@ -46,6 +46,8 @@ function soon(){const date=new Date(Date.now()+9e5);date.setMinutes(Math.ceil(da
 const daysAway=date=>{const a=new Date(date),b=new Date();a.setHours(12,0,0,0);b.setHours(12,0,0,0);return Math.round((a-b)/864e5);};
 const whenText=date=>{const away=daysAway(date);return away===0?say('Aujourd’hui {0}',clock(date)):away===1?say('Demain {0}',clock(date)):`${day(date)} ${clock(date)}`;};
 const later=(days,hour)=>{const date=new Date();date.setDate(date.getDate()+days);date.setHours(hour,0,0,0);return date;};
+const EFFORT={easy:['Facile','Effort facile','Le plus plat possible.'],medium:['Moyen','Effort moyen','Quelques montées, sans excès.'],hard:['Difficile','Effort difficile','Des côtes à grimper.']};
+const RELIEF={flat:'Plutôt plat',rolling:'Vallonné',hilly:'Plutôt pentu'};
 export const QUIET={direct:'Direct',calm:'Calme',away:'Loin des voitures'};
 export const GROUND={any:'tous revêtements',paved:'goudronné',natural:'chemins'};
 // Dry, a little or surely wet: one word for the whole ride.
@@ -58,12 +60,12 @@ const crossings=new WeakMap(),abroad=route=>{if(!crossings.has(route))crossings.
 export function createPlan({map,sheet,onFollow,goTo,onWelcome,onUnblock}){
   const view=$('view-plan'),kept=read('plan',{});
   const one=(value,list)=>list.includes(value)?value:list[0];
-  const plan={mode:one(kept.mode,['loop','way']),quiet:one(kept.quiet??{direct:'direct'}[kept.style],['calm','direct','away']),ground:one(kept.ground,['any','paved','natural']),measure:one(kept.measure,['distance','time']),distance:Math.min(120,Math.max(5,Number(kept.distance)||20)),minutes:Math.min(480,Math.max(20,Number(kept.minutes)||90)),start:soon(),charge:100,sky:kept.sky!==false,stops:[null,null],turn:Math.floor(Math.random()*120)};
+  const plan={mode:one(kept.mode,['loop','way']),quiet:one(kept.quiet??{direct:'direct'}[kept.style],['calm','direct','away']),ground:one(kept.ground,['any','paved','natural']),measure:one(kept.measure,['distance','time']),distance:Math.min(120,Math.max(5,Number(kept.distance)||20)),minutes:Math.min(480,Math.max(20,Number(kept.minutes)||90)),start:soon(),charge:100,sky:kept.sky!==false,effort:one(kept.effort,['medium','easy','hard']),round:0,stops:[null,null],turn:Math.floor(Math.random()*120)};
   let stale=false,keptAs=[],job=null,routes=[],chosen=0,latest=null,wanted=null,details=null,saved=null,calm=false,spot=null,part='battery',deed=null,riding=false,dragging=false,asked=0;
   // The main action stays at hand above the tabs, whatever the length of the page.
   function paint(){const act=$('act'),shown=deed&&!view.hidden;act.hidden=!shown;act.parentElement.classList.toggle('acting',Boolean(shown));}
   function action(mark,label,run){deed=label?run:null;if(deed&&$('act').textContent!==say(label))fill($('act'),make('button',{type:'button',class:'main-action',onclick:()=>deed?.()},mark&&icon(mark),label));paint();}
-  const remember=()=>write('plan',{mode:plan.mode,quiet:plan.quiet,ground:plan.ground,measure:plan.measure,distance:plan.distance,minutes:plan.minutes,sky:plan.sky});
+  const remember=()=>write('plan',{mode:plan.mode,quiet:plan.quiet,ground:plan.ground,measure:plan.measure,distance:plan.distance,minutes:plan.minutes,sky:plan.sky,effort:plan.effort});
   const stops=()=>plan.mode==='loop'?[plan.stops[0]]:plan.stops;
   // A saved ride has no search behind it: its own first and last points are marked.
   const ends=()=>{if(!saved||stops().some(Boolean)||!routes.length)return stops();const points=routes[chosen].points,a=points[0],b=points.at(-1);return haversine(a,b)<300?[a]:[a,b];};
@@ -132,6 +134,16 @@ export function createPlan({map,sheet,onFollow,goTo,onWelcome,onUnblock}){
   function wishesAgain(){const now=read('plan',{});plan.quiet=one(now.quiet,['calm','direct','away']);plan.ground=one(now.ground,['any','paved','natural']);plan.sky=now.sky!==false;}
   // What was typed and not chosen yet survives when the page is drawn again.
   let drafts=[];
+  function effortLine(route,{difficulty:{label}}){
+    const hills=relief(route),wish=route.wish,miss=hills&&wish?.loop&&wish.effort!==label;
+    return make('div','effort',hills&&make('span','tag',EFFORT[label][1]),make('p',null,hills?[make('strong',null,RELIEF[hills.kind]),'. ',hills.steepest<2?say('Aucune côte.'):[hills.steepest>20?say('Passages à plus de 20 %.'):say('Pente la plus raide : {0} % en moyenne sur 250 m.',hills.steepest),hills.climb>=100&&' '+say('Vraies côtes : {0}.',km(hills.climb))]]:'Relief inconnu sur ce tracé.'),
+      miss&&wish.effort==='easy'&&make('p','note','Ce sont les boucles les plus douces trouvées ici. Pour un effort facile, essayez plus court.'),
+      miss&&wish.effort==='hard'&&make('p','note','Ce sont les boucles les plus raides trouvées ici. Pour un effort difficile, essayez plus long.'));
+  }
+  function effortCard(){
+    const note=make('p',{class:'note','aria-live':'polite'},EFFORT[plan.effort][2]);
+    return make('div','card wish',make('div','wanted',make('h3',null,'Effort'),segments('Effort',Object.entries(EFFORT).map(([key,[name]])=>[key,name]),plan.effort,value=>{plan.effort=value;plan.round=0;remember();note.textContent=say(EFFORT[value][2]);})),note);
+  }
   function draw(){
     wanted=null;
     if(!state.bike){action();fill(view,...firstBike());return;}
@@ -153,6 +165,7 @@ export function createPlan({map,sheet,onFollow,goTo,onWelcome,onUnblock}){
       place.state==='denied'&&!plan.stops[0]&&make('button',{type:'button',class:'hint',onclick:onUnblock},icon('here'),make('span',null,make('strong',null,'Position bloquée'),make('small',null,'Voir comment l’autoriser')),icon('next')),
       make('div','places',stops().flatMap((_,i)=>placeField(i))),
       !loop&&make('div','pair',make('button',{type:'button',class:'quiet small',onclick(){asked++;plan.stops.reverse();for(const input of view.querySelectorAll('.place input'))input.value='';draw();pins();}},icon('swap'),'Inverser'),plan.stops.length<6&&make('button',{type:'button',class:'quiet small',onclick(){plan.stops.splice(-1,0,null);draw();}},icon('plus'),'Étape')),
+      effortCard(),
       loop&&make('div','card length',make('div','wanted',segments('Choisir par',[['distance','Distance'],['time','Durée']],plan.measure,value=>{plan.measure=value;remember();draw();}),output),range,usual),
       make('div','folds',
         fold('when','time','Départ',whenText(plan.start),opened.has('when'),
@@ -167,7 +180,7 @@ export function createPlan({map,sheet,onFollow,goTo,onWelcome,onUnblock}){
           make('button',{type:'button',class:'quiet small',onclick:()=>goTo('bikes',bike.id)},icon('edit'),'Modifier ce vélo'))),
       make('p','note beta-line',make('span','tag','Bêta'),'BikeView est en test. Vérifiez sur place.'),
     );
-    action(loop?'loop':'way',loop?'Trouver des boucles':'Calculer l’itinéraire',compute);
+    action(loop?'loop':'way',loop?'Trouver des boucles':'Calculer l’itinéraire',()=>{plan.round=0;compute();});
   }
 
   // Looking for routes
@@ -177,11 +190,11 @@ export function createPlan({map,sheet,onFollow,goTo,onWelcome,onUnblock}){
     const list=stops().filter(Boolean);if(reverse)list.reverse();
     if(list.length<stops().length){toast(plan.mode==='loop'?'Choisissez un départ : cherchez un lieu ou touchez la carte.':'Il manque un lieu. Cherchez-le ou touchez la carte.');view.querySelectorAll('.place input')[stops().findIndex(stop=>!stop)]?.focus();return;}
     if(plan.start<new Date())plan.start=new Date();
-    stop();const mine=job=new AbortController(),bike=state.bike,found=[];
+    stop();const mine=job=new AbortController(),bike=state.bike,found=[],wish=plan.effort;
     // « Ma position » means nothing once saved: the ride takes the name of the place.
     const short=name=>name.replace(new RegExp('^'+say('Près de {0}','')),'');let names=list.map(({name,here})=>here?say('Ma position'):short(name));
     const called=Promise.all(list.map(async stop=>stop.here?short(await nameOf(stop,{signal:mine.signal}).catch(()=>null)??say('Ma position')):short(stop.name))).then(found=>{names=found;});
-    const done=()=>open(found.map(route=>({...route,name:plan.mode==='loop'?say('Boucle, {0}',names[0]):say('{0} à {1}',names[0],names.at(-1))})));
+    const done=()=>open((plan.mode==='loop'?byEffort(found,wish):found).map(route=>({...route,wish:{effort:wish,loop:plan.mode==='loop'},name:plan.mode==='loop'?say('Boucle, {0}',names[0]):say('{0} à {1}',names[0],names.at(-1))})));
     // The free service can be slow: what is found already can be seen without waiting for the rest.
     const enough=make('button',{type:'button',class:'main-action',hidden:true,onclick(){stop();done();}},'Voir maintenant');
     const wait=make('div',{class:'wait',role:'status'},cat({busy:true}),make('span',null,plan.mode==='loop'?'Recherche de trois boucles…':'Calcul de l’itinéraire…'),make('button',{type:'button',onclick(){stop();if(routes.length)swap(view,()=>show(chosen));else{map.routes([],0);swap(view,draw,{side:-1});}}},'Annuler'));
@@ -189,7 +202,8 @@ export function createPlan({map,sheet,onFollow,goTo,onWelcome,onUnblock}){
     try{
       if(plan.mode==='loop'){
         const target=plan.measure==='time'?SPEED[bike.kind][state.rider.level-1]*1000*plan.minutes/60:plan.distance*1000;
-        await planLoops(list[0],target,bike,plan,{signal:mine.signal,turn:plan.turn,onRoute(route){found.push(route);map.routes(found,0,{move:found.length===1});wait.querySelector('span').textContent=say(`${found.length} boucle${found.length>1?'s':''} trouvée${found.length>1?'s':''}, recherche en cours…`);if(enough.hidden){enough.hidden=false;wait.querySelector('span').after(enough);}}});
+        const all=await planLoops(list[0],target,bike,plan,{signal:mine.signal,turn:plan.turn,onRoute(route){found.push(route);map.routes(found,0,{move:found.length===1});wait.querySelector('span').textContent=say(`${found.length} boucle${found.length>1?'s':''} trouvée${found.length>1?'s':''}, recherche en cours…`);if(enough.hidden){enough.hidden=false;wait.querySelector('span').after(enough);}}});
+        found.splice(0,found.length,...all);
       }else found.push(await planRoute(list,bike,plan,{signal:mine.signal}));
       await Promise.race([called,new Promise(late=>setTimeout(late,400))]);if(mine.signal.aborted)return;
       if(reverse){plan.stops=list;pins();}
@@ -339,10 +353,11 @@ export function createPlan({map,sheet,onFollow,goTo,onWelcome,onUnblock}){
       head(routes.length>1?'Choisissez une boucle':saved?named(saved.name):named(route.name),iconButton('back','Modifier la recherche',leave)),
       routes.length>1&&make('div','choices',routes.map((one,i)=>make('button',{type:'button',class:'choice','aria-pressed':String(i===chosen),onclick:()=>i!==chosen&&show(i)},make('strong',null,km(one.distance)),keptAs[i]&&icon('save')))),
       make('dl','facts',[['Distance',km(route.distance)],['Montée',route.heights===false?'Inconnue':metres(route.ascent)],['Temps',duration(result.seconds)]].map(([name,value])=>make('div',null,make('dt',null,name),roll(make('dd',null,value),name)))),
-      make('p','note',say('Difficulté pour vous : {0}.',say(result.difficulty.label)),' ',say(haversine(route.points[0],route.points.at(-1))<300?'Départ {0} à {1}, retour vers {2}, sans les pauses.':'Départ {0} à {1}, arrivée vers {2}, sans les pauses.',day(plan.start),clock(plan.start),clock(end))),
+      effortLine(route,result),
+      make('p','note',say(haversine(route.points[0],route.points.at(-1))<300?'Départ {0} à {1}, retour vers {2}, sans les pauses.':'Départ {0} à {1}, arrivée vers {2}, sans les pauses.',day(plan.start),clock(plan.start),clock(end))),
       glance(route,bike,result),
       ...warnings(route,bike),
-      deeds(['save',saved?'Enregistrée':'Enregistrer',save,{'aria-pressed':String(Boolean(saved))}],saved&&['edit','Renommer',rename],['share','Exporter',exportGpx],!saved&&(plan.mode==='loop'?['loop','Autres boucles',()=>{plan.turn=(plan.turn+40)%120;compute();}]:stops().every(Boolean)&&['swap','Inverser',()=>compute(true)])),
+      deeds(['save',saved?'Enregistrée':'Enregistrer',save,{'aria-pressed':String(Boolean(saved))}],saved&&['edit','Renommer',rename],['share','Exporter',exportGpx],!saved&&(plan.mode==='loop'?['loop','Autres boucles',()=>{plan.turn=(plan.turn+45)%120;plan.round++;compute();}]:stops().every(Boolean)&&['swap','Inverser',()=>compute(true)])),
       segments('Détails de la balade',list,part,value=>turn(value,list)),
       ...PARTS[part](),
     ].flat(2).filter(Boolean));

@@ -15,6 +15,12 @@ Hypothèses géométriques et filtres
 
 ## Calcul des trajets
 
+L’effort choisi (facile, moyen, difficile) agit sur les directions. Avant la recherche, une seule demande à swisstopo donne les altitudes le long de 72 boucles possibles au plus, dessinées en lignes droites. Leur montée par kilomètre les classe : facile prend les plus plates, moyen vise 20 m par km, difficile 42 m par km. Une direction dont plus de 12 % du tracé garde la même altitude passe pour un lac et ne sert qu’en réserve. Entre deux lieux, le trajet qui monte le moins, ou le plus, est pris parmi trois au plus, sans dépasser 1,3 fois la distance du premier. Sans réponse de swisstopo, les directions sont réparties comme avant.
+
+Le relief se lit sur des tronçons de 250 m, car les altitudes ont du bruit. « Plutôt plat » : moins de 12 m de montée par km et moins de 4,5 % de la distance au-dessus de 6 % de pente. « Vallonné » : moins de 18 m par km et moins de 12 %. Au-delà, « Plutôt pentu ». Ces seuils sont un choix de BikeView, pas une norme.
+
+L’effort affiché est personnel : temps en selle, distance, montée, sols difficiles, niveau et aide du moteur donnent une note. Sous 38, facile ; sous 60, moyen ; au-delà, difficile. C’est une estimation.
+
 BikeView demande d’abord ses trajets à Valhalla, sur le serveur de FOSSGIS. Une boucle passe par quatre points posés sur un cercle ou une ellipse, tous en Suisse. Sa longueur est corrigée deux fois au plus, les allers-retours sont coupés, puis les revêtements sont lus avec `trace_attributes`. L’écart visé est de 22 % au plus. Faute de mieux, les boucles les plus proches sont proposées. Les vélos 45 km/h sont guidés comme des cyclomoteurs. Une recherche plus longue que prévu s’arrête avec un message. Un trajet qui sort de Suisse est redemandé en fermant les passages de la frontière et, si besoin, en passant par un point du côté suisse. Si Valhalla ne répond pas ou n’y arrive pas, BRouter prend le relais comme décrit ci-dessous.
 
 ## Voitures et revêtement

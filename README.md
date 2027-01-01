@@ -21,6 +21,7 @@
 | Plan | Ride |
 | --- | --- |
 | Loops by distance or time, or a route with stops | The next turn, what is left and your arrival time, phone in your pocket |
+| Easy, medium or hard: flat loops for a calm ride, or hills, and how steep each one is | The metres still to climb before the end |
 | Calm roads, direct or away from traffic, and the surface you like | Your place on the line is found again when you look |
 | Slope and surface by colour and dash pattern | Another route or the way back at any time |
 | Battery range from your bike, your weight, the slope and the wind | Swiss emergency numbers with your coordinates |

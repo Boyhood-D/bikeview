@@ -2,8 +2,9 @@
 import {inside,goesAbroad,fence,anchors} from './border.js';
 import {language,say} from './lang.js';
 import {near as project} from './track.js';
+import {swissGrid} from './place.js';
 import {parseRoute,haversine,bearing,samples} from './route.js';
-import {VALHALLA,costingFor,question,wayQuestion,featureOf,withWays,shapes,around,detour} from './router.js';
+import {VALHALLA,costingFor,question,wayQuestion,featureOf,withWays,shapes,around,detour,ranked,climbsOf} from './router.js';
 
 const ROUTER='https://brouter.de/brouter',PROFILE='https://brouter.de/brouter/profile',SWISS='https://api3.geo.admin.ch/rest/services/',WEATHER='https://api.open-meteo.com/v1/forecast';
 export const inSwitzerland=inside;
@@ -74,11 +75,11 @@ export async function nameOf({lon,lat},{signal}={}){
 // Two wishes: how far from cars, and which ground. BikeView has its own profile for them; the ones of the service stand in
 // for fast e-bikes, which must keep off small paths, for mountain bikes on trails, and when ours is refused.
 const QUIET={direct:0,calm:1,away:2},GROUND={any:0,paved:1,natural:2};
-export function profileFor(bike,{quiet,ground}){
+export function profileFor(bike,{quiet,ground,effort}){
   if(bike.kind==='e45')return {spare:quiet==='direct'?'fastbike-lowtraffic':'fastbike-verylowtraffic'};
   if(bike.type==='mtb'&&ground==='natural')return {spare:'mtb'};
   if(bike.type==='road'&&quiet==='direct'&&ground!=='natural')return {spare:'fastbike-lowtraffic'};
-  return {own:{'profile:quiet':QUIET[quiet]??1,'profile:ground':GROUND[ground]??0},spare:ground==='natural'?'gravel':quiet==='direct'?'trekking':'safety'};
+  return {own:{'profile:quiet':QUIET[quiet]??1,'profile:ground':GROUND[ground]??0,...effort==='easy'&&{'profile:uphillcost':80},...effort==='hard'&&{'profile:downhillcost':0}},spare:ground==='natural'?'gravel':quiet==='direct'?'trekking':'safety'};
 }
 // The profile is sent once per visit. The service gives it a name and forgets it after a while.
 let ours=null,refused=-Infinity;
@@ -207,9 +208,31 @@ async function asked(path,body,signal){
   if(!ok)throw Object.assign(Error('Router '+status),{none:status===400});
   return JSON.parse(text);
 }
-async function quick(stops,costing,signal,tidy=value=>value,closed=[]){
-  const answer=await asked('route',question(stops,costing,closed),signal),data=tidy(featureOf(answer)),route=parseRoute(data);
-  return {data,route,distance:route.distance,ferry:Boolean(answer.trip.summary?.has_ferry),abroad:goesAbroad(route.points)};
+const wayOf=(answer,tidy)=>{const data=tidy(featureOf(answer)),route=parseRoute(data);return {data,route,distance:route.distance,ferry:Boolean(answer.trip.summary?.has_ferry),abroad:goesAbroad(route.points)};};
+const quick=async(stops,costing,signal,tidy=value=>value,closed=[])=>wayOf(await asked('route',question(stops,costing,closed),signal),tidy);
+// Between two places there are often several ways: the gentlest or the steepest is taken, without going much further.
+async function choice(stops,costing,signal,effort){
+  if(stops.length>2||!['easy','hard'].includes(effort))return quick(stops,costing,signal);
+  const answer=await asked('route',question(stops,costing,[],2),signal),first=wayOf(answer,value=>value),ways=[first];
+  for(const other of (Array.isArray(answer.alternates)?answer.alternates:[]).slice(0,2))try{const way=wayOf(other,value=>value);if(!way.abroad&&!way.ferry&&way.route.heights&&way.distance<first.distance*1.3)ways.push(way);}catch{/* the first one is enough */}
+  const good=ways.filter(way=>!way.abroad&&!way.ferry&&way.route.heights);
+  return good.length?good.reduce((a,b)=>(effort==='easy'?b.route.ascent<a.route.ascent:b.route.ascent>a.route.ascent)?b:a):first;
+}
+// How much each direction climbs, from the heights of swisstopo: one short question for all of them.
+// The service refuses the usual form type as soon as it names a charset.
+const form=values=>new Blob([String(new URLSearchParams(values))],{type:'application/x-www-form-urlencoded'});
+const metresOf=({lon,lat})=>{const {east,north}=swissGrid({lon,lat});return [east,north];};
+async function directions(start,length,turn,{effort='medium',round=0},signal){
+  const plain=shapes(start,length,turn);
+  try{
+    const list=shapes(start,length,turn,true);if(!list.length)return plain;
+    const line=[...list.flatMap(({stops})=>[start,...stops]),start].map(metresOf);
+    const {ok,text}=await load(SWISS+'profile.json',{signal,wait:5000,limit:2e6,body:form({geom:JSON.stringify({type:'LineString',coordinates:line}),sr:'2056',nb_points:'1800',distinct_points:'true'})});
+    const rows=ok&&JSON.parse(text);if(!Array.isArray(rows))return plain;
+    const heights=rows.map(row=>({dist:Number(row?.dist),ele:Number(row?.alts?.COMB??NaN)})).filter(({dist,ele})=>Number.isFinite(dist)&&Number.isFinite(ele));
+    const order=ranked(climbsOf(list,line,heights),effort,24),from=order.length>5?round*3%(order.length-2):0;
+    return order.length?[...order.slice(from,from+9),...order.slice(0,from)].slice(0,9):plain;
+  }catch(error){if(signal?.aborted)throw error;return plain;}
 }
 // What is under the wheels is a second question, asked only for a way that is kept.
 async function dressed({data,route},costing,signal){
@@ -229,7 +252,7 @@ async function within(time,signal,work){
 export async function planRoute(stops,bike,taste,{signal}={}){
   if(!stops.every(inside))throw new Trouble('Un des points est hors de Suisse. Déplacez-le de ce côté de la frontière.');
   let first=null;
-  try{const costing=costingFor(bike,taste);first=await quick(stops,costing,signal);
+  try{const costing=costingFor(bike,taste);first=await choice(stops,costing,signal,taste.effort);
     let way=first,led={stops,closed:[]};
     for(let tries=0;tries<6&&way.abroad&&(led=detour(way.route.points,led.stops,led.closed));tries++)way=await quick(led.stops,costing,signal,stops.length>2?undefined:withoutSpurs,led.closed);
     if(!way.abroad&&!way.ferry)return {...await dressed(way,costing,signal),...way!==first&&{kept:true}};
@@ -242,13 +265,19 @@ export async function planRoute(stops,bike,taste,{signal}={}){
   });
 }
 
+const steep=(route,unknown=0)=>route.heights===false?unknown:route.ascent/Math.max(1,route.distance);
+// The one that fits the effort best comes first. A way whose heights are unknown comes last.
+export const byEffort=(routes,effort)=>effort==='easy'?[...routes].sort((a,b)=>steep(a,1)-steep(b,1)):effort==='hard'?[...routes].sort((a,b)=>steep(b,-1)-steep(a,-1)):routes;
 export async function planLoops(start,target,bike,taste,{signal,turn=0,onRoute}={}){
   if(!inside(start))throw new Trouble('Le départ est hors de Suisse. Déplacez-le de ce côté de la frontière.');
   const found=[],spare=[],costing=costingFor(bike,taste),off=route=>Math.abs(route.distance/target-1),began=Date.now();
+  // Far from the wish beside what was found already: kept aside, in case nothing better comes.
+  const unfit=route=>found.length>0&&(taste.effort==='easy'?steep(route,Infinity)>1.5*Math.min(...found.map(steep)):taste.effort==='hard'&&steep(route)<.6*Math.max(...found.map(steep)));
   const add=route=>{if(found.some(other=>alike(other,route)))return;found.push(route);onRoute?.(route);};
   // Roads are longer than the circle they follow: what one direction teaches serves the next one.
   let stretch=1.35,asks=0,away=false;
-  for(const {way,wide} of shapes(start,target/stretch,turn)){
+  const order=await directions(start,target/stretch,turn,taste,signal);
+  for(const {way,wide} of order){
     if(found.length>2||asks>7||found.length&&Date.now()-began>12000||Date.now()-began>20000)break;
     let size=target/stretch,best=null;
     for(let tries=0;tries<3&&asks<9;tries++){
@@ -261,22 +290,23 @@ export async function planLoops(start,target,bike,taste,{signal,turn=0,onRoute}=
       size*=Math.min(1.8,Math.max(.5,target/route.distance));
     }
     if(away)break;
-    if(best&&off(best)<=.22){stretch=Math.min(2,Math.max(1.1,(stretch+target/size)/2));if(!found.some(other=>alike(other,best.route)))add(await dressed(best,costing,signal));}
+    if(best&&off(best)<=.22){stretch=Math.min(2,Math.max(1.1,(stretch+target/size)/2));if(unfit(best.route))spare.unshift(best);else if(!found.some(other=>alike(other,best.route)))add(await dressed(best,costing,signal));}
     else if(best&&off(best)<.5)spare.push(best);
   }
   // Around mountains and lakes the right length may not exist: the closest ones are better than nothing.
   if(found.length<2)for(const route of spare.sort((a,b)=>off(a)-off(b)).slice(0,2-found.length))add(await dressed(route,costing,signal));
-  if(found.length)return found;
-  return within(45000,signal,signal=>slowLoops(start,target,bike,taste,{signal,turn,onRoute:add})).catch(error=>{if(signal?.aborted||!found.length)throw error;return found;});
+  if(!found.length)await within(45000,signal,signal=>slowLoops(start,target,bike,taste,{signal,turn,onRoute:add,ways:[...new Set(order.map(({way})=>way))]})).catch(error=>{if(signal?.aborted||!found.length)throw error;});
+  return byEffort(found,taste.effort);
 }
 // The same with BRouter: three directions, one after the other, to stay gentle with a free service.
-async function slowLoops(start,target,bike,taste,{signal,turn,onRoute}){
+async function slowLoops(start,target,bike,taste,{signal,turn,onRoute,ways=[]}){
   const found=[],scale=5.6,chosen=profileFor(bike,taste);let trouble=null;const began=Date.now();
   // Near the border some directions have no room: three others may be tried.
-  for(const part of [0,120,240,60,180,300]){
-    if(part>=60&&part%120&&found.length||found.length&&Date.now()-began>25000)break;
+  const parts=ways.length>2?ways.slice(0,6).map(way=>way-turn):[0,120,240,60,180,300];
+  for(const [n,part] of parts.entries()){
+    if(n>2&&found.length||found.length&&Date.now()-began>25000)break;
     const loop=async size=>{
-      const round=await routed({lonlats:place(start),engineMode:4,direction:Math.round(part+turn)%360,roundTripDistance:Math.round(Math.min(30000,Math.max(300,size)))},signal,chosen,{tidy:withoutSpurs});
+      const round=await routed({lonlats:place(start),engineMode:4,direction:(Math.round(part+turn)%360+360)%360,roundTripDistance:Math.round(Math.min(30000,Math.max(300,size)))},signal,chosen,{tidy:withoutSpurs});
       if(!goesAbroad(round.points))return round;
       const by=anchors(round.points);if(by.length<2)throw new Trouble('Pas assez de place ici pour une boucle qui reste en Suisse. Choisissez une distance plus courte ou un autre départ.');
       return athome([start,...by,start],round,signal,chosen,{tidy:withoutSpurs});

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.0 bêta · 2027-01-01
+
+A calm ride, or one with hills: you choose.
+
+- **Effort: easy, medium or hard.** One touch before the search. Easy looks for the flattest loops around you, hard for the climbs, for the same distance. It also works between two places.
+- **You know what to expect.** Each ride now says whether it is mostly flat, rolling or rather steep, how steep its steepest stretch is, and how much of it really climbs.
+- **Your effort, not just the road’s.** The label counts the distance, the climb, your level and the help of your motor.
+- **Honest when the land is not flat.** When nothing gentler exists nearby, BikeView says so and suggests a shorter ride.
+
 ## 0.10.0 bêta · 2027-01-01
 
 Rounder, livelier, and a profile that looks like you.

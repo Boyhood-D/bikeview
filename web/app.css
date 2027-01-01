@@ -343,3 +343,4 @@ details>summary>svg{width:22px;height:22px;color:var(--muted);flex:none}
 .avatar .eye,.avatar .wheel{transform-box:fill-box;transform-origin:center}:root:not([data-motion=reduced]) .face .eye{animation:blink 1.5s .5s linear 2}:root:not([data-motion=reduced]) .face .wheel{animation:roll 1.5s .15s var(--out)}
 .keep>.row{width:100%;padding-inline:14px;border-radius:var(--r-card);background:var(--group)}.keep>.row .text{text-align:left}
 :root[data-motion=reduced] *::before,:root[data-motion=reduced] *::after{transition-duration:.01ms!important}
+.wish{gap:8px;padding-block:12px}.wish .wanted{align-items:center}.wish .segments{width:min(270px,76%)}.wish .segments button{min-height:38px}.effort{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;gap:4px 10px}.effort>p{line-height:1.4}.effort>.note{grid-column:1/-1}

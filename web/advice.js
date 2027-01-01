@@ -33,9 +33,30 @@ export function difficulty(route,bike,rider,seconds) {
   const effort=bike.kind==='muscle'?1:.72
   const load=hours*14+effort*(km*.45+route.ascent/25+km*(route.surfaces?.rough??0))
   const score=Math.min(100,Math.round(load/(.6+.3*rider.level)))
-  const label=score<30?'Facile':score<55?'Modérée':score<80?'Soutenue':'Difficile'
+  const label=score<38?'easy':score<60?'medium':'hard'
   const reasons=[Math.round(km)+' km',Math.round(route.ascent)+' m de montée',Math.round(seconds/60)+' min en selle']
   return {score,label,reasons}
+}
+
+// What the hills of a ride feel like: how much it climbs for its length, its steepest stretch, and what is truly steep.
+export function relief(route) {
+  if (route.heights===false || !(route.distance>0)) return null
+  const {points,distance,ascent}=route
+  const span=Math.min(250,distance*.99)
+  let steepest=0, climb=0, from=0, counted=0
+  for (let i=1;i<points.length;i++) {
+    // Over at least 250 metres: shorter bumps, bridges and gorges are mostly noise in the heights.
+    while (from+1<i && points[i].dist-points[from+1].dist>=span) from++
+    const length=points[i].dist-points[from].dist
+    if (length<span) continue
+    const slope=100*(points[i].ele-points[from].ele)/length
+    steepest=Math.max(steepest,slope)
+    // The whole stretch is a climb, each metre counted once.
+    if (slope>=6) { climb+=points[i].dist-Math.max(counted,points[from].dist); counted=points[i].dist }
+  }
+  const perKm=ascent/distance*1000
+  const kind=perKm<12&&climb<distance*.045?'flat':perKm<18&&climb<distance*.12?'rolling':'hilly'
+  return {kind,perKm,steepest:Math.round(steepest),climb}
 }
 
 // How pleasant a ride is, from its weather alone: 100 is dry, mild and still.
