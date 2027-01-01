@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.3 bêta · 2027-01-01
+
+- On an iPhone, the date and time of departure fit in their card and are as tall as the other fields.
+- Loops and routes come from a much faster service, Valhalla on the server of FOSSGIS. The first loop usually shows within a few seconds.
+- Routes along the border, such as Basel to Porrentruy, are found without leaving Switzerland.
+- A search can no longer run for ever: BRouter takes over when needed, for a limited time.
+- Fast e-bikes (45 km/h) are led as mopeds.
+
 ## 0.3.2 bêta · 2027-01-01
 
 - Arrows along the route show which way to ride.

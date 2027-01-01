@@ -2,15 +2,16 @@
 import {inside,goesAbroad,fence,anchors} from './border.js';
 import {language,say} from './lang.js';
 import {parseRoute,haversine,bearing,samples} from './route.js';
+import {VALHALLA,costingFor,question,wayQuestion,featureOf,withWays,shapes,around,detour} from './router.js';
 
 const ROUTER='https://brouter.de/brouter',PROFILE='https://brouter.de/brouter/profile',SWISS='https://api3.geo.admin.ch/rest/services/',WEATHER='https://api.open-meteo.com/v1/forecast';
 export const inSwitzerland=inside;
 export class Trouble extends Error{}
 
-async function load(url,{signal,wait=15000,limit=6e6,body}={}){
+async function load(url,{signal,wait=15000,limit=6e6,body,named=false}={}){
   const late=AbortSignal.timeout(wait),both=signal?AbortSignal.any([signal,late]):late;
   try{
-    const response=await fetch(url,{signal:both,credentials:'omit',referrerPolicy:'no-referrer',...body&&{method:'POST',body}});
+    const response=await fetch(url,{signal:both,credentials:'omit',referrerPolicy:named?'origin':'no-referrer',...body&&{method:'POST',body}});
     const reader=response.body.getReader(),parts=[];
     for(let size=0;;){
       const {done,value}=await reader.read();
@@ -79,12 +80,14 @@ export function profileFor(bike,{quiet,ground}){
   return {own:{'profile:quiet':QUIET[quiet]??1,'profile:ground':GROUND[ground]??0},spare:ground==='natural'?'gravel':quiet==='direct'?'trekking':'safety'};
 }
 // The profile is sent once per visit. The service gives it a name and forgets it after a while.
-let ours=null;
+let ours=null,refused=-Infinity;
 const ourProfile=()=>ours??=(async()=>{
-  const text=await (await fetch(new URL('bike.txt',import.meta.url))).text(),{ok,text:answer}=await load(PROFILE,{body:text,wait:12000,limit:1e5}),{profileid,error}=JSON.parse(answer);
+  // A service too busy to take it is not asked again at every step.
+  if(Date.now()-refused<3e5)throw Error('Profile refused a moment ago');
+  const text=await (await fetch(new URL('bike.txt',import.meta.url))).text(),{ok,text:answer}=await load(PROFILE,{body:text,wait:6000,limit:1e5}),{profileid,error}=JSON.parse(answer);
   if(!ok||error||!/^custom_\d+$/.test(profileid))throw Error('Profile refused: '+error);
   return profileid;
-})().catch(error=>{ours=null;throw error;});
+})().catch(error=>{ours=null;if(!/a moment ago/.test(error.message))refused=Date.now();throw error;});
 const place=({lon,lat})=>lon.toFixed(5)+','+lat.toFixed(5);
 
 export function turnsOf(data,along){
@@ -154,7 +157,7 @@ export function withoutSpurs(data){
 }
 const pause=(time,signal)=>new Promise((done,fail)=>{const timer=setTimeout(done,time);signal?.addEventListener('abort',()=>{clearTimeout(timer);fail(signal.reason);},{once:true});});
 async function routed(values,signal,{own,spare},{tidy=value=>value}={}){
-  const ask=chosen=>load(link(ROUTER,{format:'geojson',alternativeidx:0,timode:2,...values,...chosen}),{signal,wait:40000,limit:2e7}),read=({ok,text})=>ok&&text.trimStart().startsWith('{');
+  const ask=chosen=>load(link(ROUTER,{format:'geojson',alternativeidx:0,timode:2,...values,...chosen}),{signal,wait:20000,limit:2e7}),read=({ok,text})=>ok&&text.trimStart().startsWith('{');
   let answer=null,plain=false;
   for(let tries=0;own&&tries<2&&!answer;tries++){
     let id;try{id=await ourProfile();}catch{if(signal?.aborted)throw signal.reason;break;}
@@ -190,17 +193,80 @@ async function athome(stops,first,signal,chosen,options){
   }
   throw new Trouble('Aucun itinéraire trouvé qui reste en Suisse. Déplacez un point ou ajoutez une étape.');
 }
+// The fast router comes first, at most once a second as its rules ask. BRouter, slower, takes over when it is away
+// or when the way has to be led around the border.
+let free=0;
+async function asked(path,body,signal){
+  const now=Date.now(),wait=Math.max(0,free-now);free=now+wait+1050;
+  if(wait)await pause(wait,signal);
+  const {ok,status,text}=await load(VALHALLA+path,{signal,body:JSON.stringify(body),wait:9000,limit:2e7,named:true});
+  if(!ok)throw Object.assign(Error('Router '+status),{none:status===400});
+  return JSON.parse(text);
+}
+async function quick(stops,costing,signal,tidy=value=>value,closed=[]){
+  const answer=await asked('route',question(stops,costing,closed),signal),data=tidy(featureOf(answer)),route=parseRoute(data);
+  return {data,route,distance:route.distance,ferry:Boolean(answer.trip.summary?.has_ferry),abroad:goesAbroad(route.points)};
+}
+// What is under the wheels is a second question, asked only for a way that is kept.
+async function dressed({data,route},costing,signal){
+  const coords=data.features[0].geometry.coordinates;let at=0;
+  const along=coords.map(([lon,lat],i)=>({dist:at+=i?haversine({lon:coords[i-1][0],lat:coords[i-1][1]},{lon,lat}):0}));
+  for(const point of along)point.dist*=route.distance/(at||1);
+  let full=data;
+  try{full=withWays(data,await asked('trace_attributes',wayQuestion(coords,costing),signal));}catch(error){if(signal?.aborted)throw error;}
+  return {...parseRoute(full),turns:turnsOf(data,along),ways:waysOf(full)};
+}
+// Nobody waits for ever: past this time the slow service is given up, and said to be so.
+async function within(time,signal,work){
+  const late=AbortSignal.timeout(time);
+  try{return await work(signal?AbortSignal.any([signal,late]):late);}
+  catch(error){if(!signal?.aborted&&late.aborted)throw new Trouble('Le service met trop de temps à répondre. Réessayez dans un moment.');throw error;}
+}
 export async function planRoute(stops,bike,taste,{signal}={}){
   if(!stops.every(inside))throw new Trouble('Un des points est hors de Suisse. Déplacez-le de ce côté de la frontière.');
-  const chosen=profileFor(bike,taste),route=await routed({lonlats:stops.map(place).join('|')},signal,chosen);
-  if(!goesAbroad(route.points))return route;
-  try{return await athome(stops,route,signal,chosen);}
-  catch(error){if(signal?.aborted||/demandé|Suisse/.test(error.message))throw error;throw new Trouble('Aucun itinéraire trouvé qui reste en Suisse. Déplacez un point ou ajoutez une étape.');}
+  let first=null;
+  try{const costing=costingFor(bike,taste);first=await quick(stops,costing,signal);
+    let way=first,led={stops,closed:[]};
+    for(let tries=0;tries<6&&way.abroad&&(led=detour(way.route.points,led.stops,led.closed));tries++)way=await quick(led.stops,costing,signal,stops.length>2?undefined:withoutSpurs,led.closed);
+    if(!way.abroad&&!way.ferry)return {...await dressed(way,costing,signal),...way!==first&&{kept:true}};
+  }catch(error){if(signal?.aborted)throw error;if(!navigator.onLine)throw error;}
+  return within(35000,signal,async signal=>{
+    const chosen=profileFor(bike,taste),route=first?.abroad?first.route:await routed({lonlats:stops.map(place).join('|')},signal,chosen);
+    if(!goesAbroad(route.points))return route;
+    try{return await athome(stops,route,signal,chosen);}
+    catch(error){if(signal?.aborted||/demandé|Suisse/.test(error.message))throw error;throw new Trouble('Aucun itinéraire trouvé qui reste en Suisse. Déplacez un point ou ajoutez une étape.');}
+  });
 }
 
-// Three directions, one after the other, to stay gentle with a free service.
 export async function planLoops(start,target,bike,taste,{signal,turn=0,onRoute}={}){
   if(!inside(start))throw new Trouble('Le départ est hors de Suisse. Déplacez-le de ce côté de la frontière.');
+  const found=[],spare=[],costing=costingFor(bike,taste),off=route=>Math.abs(route.distance/target-1),began=Date.now();
+  const add=route=>{if(found.some(other=>alike(other,route)))return;found.push(route);onRoute?.(route);};
+  // Roads are longer than the circle they follow: what one direction teaches serves the next one.
+  let stretch=1.35,asks=0,away=false;
+  for(const {way,wide} of shapes(start,target/stretch,turn)){
+    if(found.length>2||asks>7||found.length&&Date.now()-began>12000||Date.now()-began>20000)break;
+    let size=target/stretch,best=null;
+    for(let tries=0;tries<3&&asks<9;tries++){
+      let route;asks++;
+      try{route=await quick([start,...around(start,size,way,wide),start],costing,signal,withoutSpurs);}
+      catch(error){if(signal?.aborted)throw error;if(!navigator.onLine)throw error;if(!error.none){away=true;}break;}
+      if(route.abroad||route.ferry)break;
+      if(!best||off(route)<off(best))best=route;
+      if(off(best)<=.22)break;
+      size*=Math.min(1.8,Math.max(.5,target/route.distance));
+    }
+    if(away)break;
+    if(best&&off(best)<=.22){stretch=Math.min(2,Math.max(1.1,(stretch+target/size)/2));if(!found.some(other=>alike(other,best.route)))add(await dressed(best,costing,signal));}
+    else if(best&&off(best)<.5)spare.push(best);
+  }
+  // Around mountains and lakes the right length may not exist: the closest ones are better than nothing.
+  if(found.length<2)for(const route of spare.sort((a,b)=>off(a)-off(b)).slice(0,2-found.length))add(await dressed(route,costing,signal));
+  if(found.length)return found;
+  return within(45000,signal,signal=>slowLoops(start,target,bike,taste,{signal,turn,onRoute:add})).catch(error=>{if(signal?.aborted||!found.length)throw error;return found;});
+}
+// The same with BRouter: three directions, one after the other, to stay gentle with a free service.
+async function slowLoops(start,target,bike,taste,{signal,turn,onRoute}){
   const found=[],scale=5.6,chosen=profileFor(bike,taste);let trouble=null;const began=Date.now();
   // Near the border some directions have no room: three others may be tried.
   for(const part of [0,120,240,60,180,300]){

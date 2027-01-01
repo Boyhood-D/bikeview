@@ -33,7 +33,7 @@ On a browser that supports installation, use its install or home screen command.
 
 ## How it works
 
-BRouter finds a route. BikeView combines each stretch’s slope and surface, rider and bike with the MeteoSwiss forecast for the place and time of each passage, including whether the wind comes from ahead, the side or behind. The reserve warning uses the higher consumption estimate. Recording actual battery use can refine later estimates. The [model notes](docs/MODEL.md) explain the assumptions in French.
+Valhalla finds a route, with BRouter as a backup. BikeView combines each stretch’s slope and surface, rider and bike with the MeteoSwiss forecast for the place and time of each passage, including whether the wind comes from ahead, the side or behind. The reserve warning uses the higher consumption estimate. Recording actual battery use can refine later estimates. The [model notes](docs/MODEL.md) explain the assumptions in French.
 
 The app and saved rides can open offline while browser storage lasts. Maps, searches, new routes, forecasts and closure checks need a connection. Opening a saved ride online can trigger new lookups. Read [what gets sent](docs/PRIVACY.md) before choosing a private address.
 

@@ -13,6 +13,10 @@ Hypothèses géométriques et filtres
 - Un pic isolé dépassant les deux voisins de plus de 3 m et de 35 % de la plus courte distance voisine est interpolé. Aux extrémités, un écart supérieur à 10 m et à 60 % du segment est écarté si les deux voisins diffèrent de moins de 3 m.
 - Moyenne par intégration du profil linéaire jusqu’à 20 m de chaque côté, fenêtre symétrique réduite aux extrémités. Le cumul attend une variation de 3 m pour confirmer une direction ou une inversion. Les petites bosses réelles peuvent disparaître.
 
+## Calcul des trajets
+
+BikeView demande d’abord ses trajets à Valhalla, sur le serveur de FOSSGIS. Une boucle passe par quatre points posés sur un cercle ou une ellipse, tous en Suisse. Sa longueur est corrigée deux fois au plus, les allers-retours sont coupés, puis les revêtements sont lus avec `trace_attributes`. L’écart visé est de 22 % au plus. Faute de mieux, les boucles les plus proches sont proposées. Les vélos 45 km/h sont guidés comme des cyclomoteurs. Une recherche plus longue que prévu s’arrête avec un message. Un trajet qui sort de Suisse est redemandé en fermant les passages de la frontière et, si besoin, en passant par un point du côté suisse. Si Valhalla ne répond pas ou n’y arrive pas, BRouter prend le relais comme décrit ci-dessous.
+
 ## Voitures et revêtement
 
 À la première demande qui en a besoin, BikeView envoie [son profil public](../web/bike.txt) sans données personnelles à `https://brouter.de/brouter/profile`. L’envoi se fait une fois par visite, sauf si le service oublie le profil. Les demandes de trajet indiquent ensuite son identifiant et deux préférences.
