@@ -138,7 +138,9 @@ export function createPlan({map,sheet,onFollow,onSaved,goTo,onWelcome,onUnblock}
     const usual=quick(byTime?'Durées courantes':'Distances courantes',byTime?[[60,'1 h'],[90,'1 h 30'],[120,'2 h'],[240,'4 h']]:[[10,'10 km'],[20,'20 km'],[40,'40 km'],[60,'60 km']],size(),value=>{choose(value);remember();});
     range.addEventListener('input',()=>choose(range.value));range.addEventListener('change',remember);tell();
     const go=date=>{plan.start=date;draw();},saturday=(6-new Date().getDay()+7)%7;
-    const when=make('input',{type:'datetime-local',value:local(plan.start),min:local(new Date()),'aria-label':'Départ prévu',onchange(){const date=new Date(this.value);if(!Number.isNaN(date.getTime()))go(date);}});
+    const when=make('input',{type:'datetime-local',value:local(plan.start),min:local(new Date()),'aria-label':'Départ prévu',
+      // The wheel of a phone tells each turn: the words follow, and the field stays in place so the wheel stays open.
+      onchange(){const date=new Date(this.value);if(Number.isNaN(date.getTime()))return;plan.start=date;shown.textContent=this.closest('details').querySelector('summary small').textContent=whenText(date);}}),shown=make('span',null,whenText(plan.start));
     const guess=read('skipped',null)===JSON.stringify([state.bikes,state.rider]);
     fill(view,
       head('Où roulons-nous ?'),
@@ -149,7 +151,7 @@ export function createPlan({map,sheet,onFollow,onSaved,goTo,onWelcome,onUnblock}
       loop&&make('div','card length',make('div','wanted',segments('Choisir par',[['distance','Distance'],['time','Durée']],plan.measure,value=>{plan.measure=value;remember();draw();}),output),range,usual),
       make('div','folds',
         fold('when','time','Départ',whenText(plan.start),opened.has('when'),
-          quick('Départs courants',[['now','Maintenant'],['next',say('Demain {0}',clock(later(1,10)))],...saturday>1?[['saturday',say('Samedi {0}',clock(later(saturday,10)))]]:[]],null,value=>go(value==='now'?soon():later(value==='next'?1:saturday,10))),make('div','field',when),
+          quick('Départs courants',[['now','Maintenant'],['next',say('Demain {0}',clock(later(1,10)))],...saturday>1?[['saturday',say('Samedi {0}',clock(later(saturday,10)))]]:[]],null,value=>go(value==='now'?soon():later(value==='next'?1:saturday,10))),make('div','field when',shown,icon('time'),when),
           make('p','note','Les prévisions correspondent à cette heure. Après le calcul, l’app propose aussi les meilleurs moments.')),
         fold('roads','road','Routes',bike.kind==='e45'?QUIET[plan.quiet]:`${say(QUIET[plan.quiet])}, ${say(GROUND[plan.ground])}`,opened.has('roads'),wishes(bike,plan,(name,value)=>{plan[name]=value;remember();view.querySelector('[data-name=roads] summary small').textContent=bike.kind==='e45'?say(QUIET[plan.quiet]):`${say(QUIET[plan.quiet])}, ${say(GROUND[plan.ground])}`;})),
         fold('bike','bike','Vélo',guess?'À préciser':bike.battery?`${num(bike.battery.wh)} Wh, ${modeName(bike.mode)}`:named(bike.name).data,opened.has('bike'),

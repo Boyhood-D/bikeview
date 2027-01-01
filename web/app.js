@@ -95,4 +95,12 @@ else{
   opening(entered);
 }
 navigator.storage?.persist?.().catch(()=>{});
-if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register(policy.createScriptURL('sw.js')).catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register(policy.createScriptURL('sw.js')).then(renew).catch(()=>{});
+// A new version takes its place when the app is left or opened again, never under a ride, a result or something typed.
+function renew(worker){
+  const busy=()=>follow.on||document.querySelector('.facts,.wait,dialog[open],.app.typing')||[...document.querySelectorAll('.place input')].some(({value})=>value&&value!==say('Ma position'));
+  let asked=false;
+  const change=()=>{if(worker.waiting&&!busy()){asked=true;worker.waiting.postMessage('renew');}};
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(asked&&!busy())location.reload();});
+  document.addEventListener('visibilitychange',()=>{change();if(!document.hidden)worker.update().catch(()=>{});});
+}

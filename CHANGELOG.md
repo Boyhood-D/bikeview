@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.4 bêta · 2027-01-01
+
+- On phones, the app draws the date and time box itself, so it always fits its card. The wheel stays open while you choose.
+- With the phone on its side, the current page is readable in the menu.
+- A new version takes its place when you leave the app or come back, without closing it, and never during a ride.
+
 ## 0.3.3 bêta · 2027-01-01
 
 - On an iPhone, the date and time of departure fit in their card and are as tall as the other fields.
