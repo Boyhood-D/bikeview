@@ -26,8 +26,9 @@
   if(language()!=='fr')root.classList.add('translating');
   window.bikeviewSettings={language,get:name=>settings[name],set(name,value){
     if(!choices[name]?.includes(value))return;
-    settings[name]=value;apply();
+    const other=settings[name]!==value;settings[name]=value;apply();
     try{localStorage.setItem('bikeview-settings',JSON.stringify(settings));}catch{}
+    if(other)dispatchEvent(new Event('localchange'));
     if(name==='line')dispatchEvent(new CustomEvent('linechange',{detail:value}));
   }};
 })();

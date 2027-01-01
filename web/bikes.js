@@ -36,7 +36,7 @@ export function createBikes({onAdd,onRides}){
     const lock=on=>{for(const button of actions.children)button.disabled=on;},shown=()=>{if(edited===id)again();else if(edited===null)draw();};
     const input=make('input',{type:'file',accept:'image/*',hidden:true,async onchange(){
       const file=this.files[0];if(!file)return;lock(true);
-      try{await put('photos',{id,blob:await shrink(file)});shown();toast('Photo enregistrée sur votre appareil.');}
+      try{await put('photos',{id,blob:await shrink(file)});shown();toast('Photo enregistrée.');}
       catch{toast('Cette photo n’a pas pu être enregistrée. Essayez-en une autre.');}
       this.value='';lock(false);
     }});
@@ -60,7 +60,7 @@ export function createBikes({onAdd,onRides}){
     const spot=icon('bike'),[actions,input]=chooser(bike.id,()=>edit(bike));
     const more=view.querySelector('[data-name=more]')?.open;
     const erase=make('button',{type:'button',class:'quiet danger',async onclick(){
-        if(!await ask('Supprimer ce vélo ?',say('{0} et sa photo seront effacés de cet appareil.',bike.name),'Supprimer'))return;
+        if(!await ask('Supprimer ce vélo ?',say('{0} et sa photo seront effacés.',bike.name),'Supprimer'))return;
         state.bikes=state.bikes.filter(({id})=>id!==bike.id);if(state.chosen===bike.id)state.chosen=state.bikes[0]?.id??null;
         keep();remove('photos',bike.id).catch(()=>{});edited=null;draw();toast('Vélo supprimé.');
       }},icon('trash'),'Supprimer ce vélo');
@@ -93,5 +93,5 @@ export function createBikes({onAdd,onRides}){
     photo(bike.id,spot);
   }
   function draw(){const bike=state.bikes.find(({id})=>id===edited);clear();edited===ME?profile.edit():bike?edit(bike):profile.home();}
-  return {draw,show(id){if(!$('view-bikes').hidden)swap(view,()=>{edited=id;draw();});},home(id=null){edited=id;draw();}};
+  return {draw,taken(){if(edited===null)draw();},show(id){if(!$('view-bikes').hidden)swap(view,()=>{edited=id;draw();});},home(id=null){edited=id;draw();}};
 }

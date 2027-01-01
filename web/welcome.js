@@ -10,6 +10,8 @@ import {settle,calm} from './motion.js';
 import {say} from './lang.js';
 import {place,find} from './place.js';
 import {unblock} from './help.js';
+import {openAccount} from './account.js';
+import {cloud} from './cloud.js';
 
 export const WEIGHTS={muscle:13,e25:24,e45:28};
 const NAMES={muscle:'Mon vélo',e25:'Mon vélo électrique',e45:'Mon vélo 45'};
@@ -38,7 +40,7 @@ const QUESTIONS=[
   {id:'weight',title:'Combien pèse le vélo ?',text:'Avec la batterie. Dans le doute, gardez cette valeur : elle est courante.',amount:{min:5,max:60,step:1,unit:'kg',get:({bike})=>bike.weight,set:(draft,value)=>{draft.bike={...draft.bike,weight:value};}}},
   {id:'level',rider:true,title:'Comment roulez-vous ?',text:'La difficulté et le temps sont calculés pour vous.',pick:[['1','Découverte','De temps en temps, à mon rythme'],['2','Régulier','Une à deux heures sans souci'],['3','Sportif','Les montées ne me font pas peur'],['4','Confirmé','Longues distances et cols']],
     rides:(rider,level)=>({...rider,level:Number(level)}),note:(more,level)=>({...more,level})},
-  {id:'rider',rider:true,title:'Et vous, habillé ?',text:'Le poids compte surtout dans les montées. Il reste sur cet appareil.',amount:{min:35,max:150,step:1,unit:'kg',get:({rider})=>rider.weight,set:(draft,value)=>{draft.rider={...draft.rider,weight:value};}}},
+  {id:'rider',rider:true,title:'Et vous, habillé ?',text:'Le poids compte surtout dans les montées.',amount:{min:35,max:150,step:1,unit:'kg',get:({rider})=>rider.weight,set:(draft,value)=>{draft.rider={...draft.rider,weight:value};}}},
   {id:'roads',rider:true,title:'Quelles routes aimez-vous ?',text:'C’est un souhait, modifiable à chaque balade.',roads:true},
 ];
 
@@ -52,14 +54,14 @@ const TOUR=[
 
 export function createWelcome({onDone}){
   const box=$('welcome');let draft=null,list=[],at=0,mode='first',chosen=null;
-  const steps=()=>list.filter(step=>step.part==='place'?step.wanted:step.part!=='ask'||!step.question.when||step.question.when(draft.bike));
+  const steps=()=>list.filter(step=>step.part==='place'?step.wanted:step.part==='keep'?!cloud.account||step.kept:step.part!=='ask'||!step.question.when||step.question.when(draft.bike));
   box.addEventListener('cancel',event=>{event.preventDefault();if(mode!=='first')box.close();else if(at>0)go(-1);});
 
   function start(next='first'){
     mode=next;at=0;chosen=null;
     draft={bike:cleanBike({kind:'e25',name:NAMES.e25}),rider:{...state.rider},more:{},asked:{},roads:{quiet:'calm',ground:'any',...read('plan',{})}};
     const ask=QUESTIONS.filter(({rider})=>mode==='first'||!rider).map(question=>({part:'ask',question})),tour=TOUR.map(page=>({part:'tour',page}));
-    list=mode==='bike'?ask:mode==='tour'?tour:[{part:'hello'},{part:'place',wanted:true},...ask,...tour,{part:'rules'}];
+    list=mode==='bike'?ask:mode==='tour'?tour:[{part:'hello'},{part:'place',wanted:true},...ask,...tour,{part:'keep'},{part:'rules'}];
     // The bike is known already, only the rules were not read: nothing to ask again.
     if(mode==='rules')list=[{part:'rules'}];
     show(0);if(!box.open)box.showModal();
@@ -78,6 +80,8 @@ export function createWelcome({onDone}){
     const close=()=>{box.close();box.replaceChildren();onDone(was,id);};
     const move=settle(box,[{opacity:1,transform:'none'},{opacity:0,transform:'scale(1.03)'}],220);if(move){move.finished.then(close,close);}else close();
   }
+  // With an account that already knows the bikes, there is nothing left to ask.
+  function join(page,step){openAccount(page,()=>{if(!cloud.account)return;if(step.part==='keep'){step.kept=true;go(1);}else if(state.bikes.length)skip();else show(0);});}
   const last=()=>at>=steps().length-1;
   function go(by){
     chosen=null;
@@ -123,8 +127,9 @@ export function createWelcome({onDone}){
       !ok&&make('p','note',place.state==='denied'?'Elle est bloquée pour l’instant. Vous pouvez le changer maintenant ou plus tard.':'Choisissez « Lorsque l’app est active » ou « Autoriser » : le navigateur s’en souviendra.'))];}
     if(step.part==='ask'){const {question}=step;return [make('header',null,make('h2',{id:'welcome-title'},question.title),make('p','note',question.text)),question.amount?amount(question.amount,question.id):question.roads?roads():options(question)];}
     if(step.part==='tour')return [make('div','tour',step.page.art(),make('h2',{id:'welcome-title'},step.page.title),make('p',null,step.page.text),step===list.find(({part})=>part==='tour')&&draft.kept&&result())];
+    if(step.part==='keep')return [make('div','tour',make('div','sample safe',icon('cloud'),icon('check')),make('h2',{id:'welcome-title'},'Ne perdez rien'),make('p',null,'Avec un compte, vos balades, vos vélos et votre profil vous suivent, même si vous changez de téléphone ou effacez l’app.'),make('p','note','Gratuit et facultatif : une adresse e-mail suffit. Vous pourrez aussi le faire plus tard, dans « Profil ».'))];
     return [make('header',null,make('h2',{id:'welcome-title'},'Avant de rouler')),make('ul','points',[['warn','Regardez la route, pas l’écran. Arrêtez-vous pour lire la carte.'],['flag','Les panneaux et les règles passent avant l’itinéraire proposé, qui peut être faux, fermé ou interdit à votre vélo.'],['battery','Le temps, la batterie et la météo sont des estimations. Gardez de la marge.'],['heart','Vous roulez sous votre responsabilité. En cas d’urgence, appelez le 144 ou le 112.']].map(([mark,text])=>make('li',null,icon(mark),make('span',null,text)))),
-      make('p','note','BikeView est en version bêta : des erreurs sont possibles. Gratuit, sans compte ni publicité. Vos vélos et vos balades restent sur cet appareil.')];
+      make('p','note','BikeView est en version bêta : des erreurs sont possibles. Gratuit et sans publicité. Sans compte, vos vélos et vos balades restent seulement sur cet appareil.')];
   }
   // The answers are worth something at once.
   function result(){
@@ -140,7 +145,7 @@ export function createWelcome({onDone}){
     fill(box,make('div','bar',bar),
       make('div','head',at>0?iconButton('back','Retour',()=>go(-1)):mode!=='first'&&mode!=='rules'?iconButton('close','Fermer',()=>box.close()):make('span','icon'),make('span','grow'),step.part!=='rules'&&make('button',{type:'button',class:'skip',onclick:skip},mode==='first'?'Tout passer':'Passer')),
       make('div','middle',main),
-      make('div','foot',step.part==='place'&&place.state!=='granted'&&place.state!=='none'?[make('button',{type:'button',class:'main-action',onclick:locate},icon('here'),place.state==='denied'?'Voir comment l’autoriser':'Autoriser la position'),make('button',{type:'button',class:'quiet',onclick:()=>go(1)},'Plus tard')]:needs?make('button',{type:'button',class:'quiet',onclick:()=>go(1)},'Passer cette question'):make('button',{type:'button',class:'main-action',onclick:()=>go(1)},label)));
+      make('div','foot',step.part==='place'&&place.state!=='granted'&&place.state!=='none'?[make('button',{type:'button',class:'main-action',onclick:locate},icon('here'),place.state==='denied'?'Voir comment l’autoriser':'Autoriser la position'),make('button',{type:'button',class:'quiet',onclick:()=>go(1)},'Plus tard')]:step.part==='keep'&&!cloud.account?[make('button',{type:'button',class:'main-action',onclick:()=>join('up',step)},'Créer un compte'),make('button',{type:'button',class:'quiet',onclick:()=>go(1)},'Plus tard')]:step.part==='hello'?[make('button',{type:'button',class:'main-action',onclick:()=>go(1)},label),!cloud.account&&make('button',{type:'button',class:'quiet',onclick:()=>join('in',step)},'J’ai déjà un compte')]:needs?make('button',{type:'button',class:'quiet',onclick:()=>go(1)},'Passer cette question'):make('button',{type:'button',class:'main-action',onclick:()=>go(1)},label)));
     requestAnimationFrame(()=>requestAnimationFrame(()=>{bar.style.transform=`scaleX(${(at+1)/all.length})`;}));
     if(by)settle(main,[{opacity:0,transform:`translateX(${by*44}px)`},{opacity:1,transform:'none'}],380);
     const picked=main.querySelector('[aria-pressed=true]');if(picked)picked.scrollIntoView({block:'center'});

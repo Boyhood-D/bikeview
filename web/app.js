@@ -14,7 +14,8 @@ import {legend} from './legend.js';
 import {place,find,opening} from './place.js';
 import {unblock,emergency} from './help.js';
 import {swap} from './motion.js';
-import {say,setLanguage} from './lang.js';
+import {say,language,setLanguage} from './lang.js';
+import {begin} from './cloud.js';
 import {relegend} from './legend.js';
 
 const settings=window.bikeviewSettings,status=(text='')=>{$('status').textContent=say(text);$('status').hidden=!text;};
@@ -66,6 +67,14 @@ $('cycling').addEventListener('click',()=>{const on=settings.get('overlay')!=='o
 overlay(settings.get('overlay')==='on');
 // Another language: the page is written again. During a ride it starts again, and the ride comes back at its place.
 function speak(code){settings.set('lang',code);if(follow.on){location.reload();return;}setLanguage(settings.language());if(!navigator.onLine)status('Hors ligne');pages.plan.again();relegend();sheet.set(sheet.stop());}
+// Something came from the account: what is on screen is written again, never under a ride or something typed.
+addEventListener('cloudtake',()=>{
+  const other=settings.language()!==language();if(other&&!follow.on){setLanguage(settings.language());relegend();}
+  if((settings.get('overlay')==='on')!==($('cycling').getAttribute('aria-pressed')==='true'))overlay(settings.get('overlay')==='on');
+  if(follow.on||document.activeElement?.matches('input,textarea,select'))return;
+  if(tab==='plan'){if(other||!pages.plan.busy())pages.plan.again();}else if(tab==='bikes')pages.bikes.taken();else pages[tab].draw();
+});
+addEventListener('cloudchange',()=>{if(tab==='settings')pages.settings.draw();});
 addEventListener('linechange',({detail})=>map.tell(detail));map.tell(settings.get('line'));
 addEventListener('online',()=>status());addEventListener('offline',()=>status('Hors ligne'));if(!navigator.onLine)status('Hors ligne');
 document.addEventListener('visibilitychange',()=>{
@@ -94,6 +103,7 @@ else{
   entered.then(()=>{if(!read('notice',0))welcome.start(state.bikes.length?'rules':'first');});
   opening(entered);
 }
+begin();
 navigator.storage?.persist?.().catch(()=>{});
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register(policy.createScriptURL('sw.js')).then(renew).catch(()=>{});
 // A new version takes its place when the app is left or opened again, never under a ride, a result or something typed.

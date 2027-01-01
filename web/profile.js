@@ -1,9 +1,10 @@
-// The rider: who they are, what they rode, and their bikes. Nothing here leaves the device.
+// The rider: who they are, what they rode, and their bikes. With an account, a copy is kept online.
 import {make,named,icon,segments,head,iconButton,field,km,metres,num} from './dom.js';
 import {state,all,cleanLog,cleanMe,cleanRider} from './store.js';
 import {say,locale} from './lang.js';
 import {cat} from './mascot.js';
 import {driveOf} from './systems.js';
+import {accountCard} from './account.js';
 
 export const ME='me';
 export const KIND={muscle:'Musculaire',e25:'25 km/h',e45:'45 km/h'},TYPE={trekking:'Trekking',city:'Ville',road:'Route',gravel:'Gravel',mtb:'VTT',cargo:'Cargo'};
@@ -45,7 +46,7 @@ export function createProfile({view,photo,chooser,open,keep,add,onRides}){
       make('div','card about',face(),make('div',null,make('h3',null,me.name?typed(me.name):'Mon profil'),make('span','tag',LEVELS[rider.level-1][1])),
         me.bio?make('p','bio',typed(me.bio)):null,
         me.name||me.bio?null:make('button',{type:'button',class:'quiet small',onclick:()=>open(ME)},'Ajouter mon prénom et une photo')),
-      stats,make('div','section',make('h3',null,'Mes vélos'),bikes()),last);
+      accountCard(),stats,make('div','section',make('h3',null,'Mes vélos'),bikes()),last);
     distances();
     let fresh=log;try{fresh=(await all('log')).map(cleanLog).filter(Boolean).sort((a,b)=>b.date-a.date);refused=false;}catch{refused=true;}
     if(mine!==turn||!stats.isConnected)return;
@@ -63,10 +64,10 @@ export function createProfile({view,photo,chooser,open,keep,add,onRides}){
       portrait,
       field('Prénom ou surnom',make('input',{type:'text',...write('name',30),autocomplete:'given-name'})),
       make('label','field',make('span',null,'Quelques mots sur vous'),bio,left),
-      make('p','note','Tout est facultatif et reste sur cet appareil. Rien n’est partagé ni publié.'),
+      make('p','note','Tout est facultatif. Rien n’est partagé ni publié.'),
       make('div','section',make('h3',null,'Mon niveau'),segments('Mon niveau',LEVELS,rider.level,value=>{state.rider=cleanRider({...state.rider,level:value});words.textContent=say(LEVEL_TEXT[value-1]);keep();}),words),
       make('div','pair',amount('weight','Mon poids',30,200,'En kg, avec les habits'),amount('luggage','Bagages',0,60,'En kg, siège enfant compris')),
-      make('p','note','Le poids sert seulement au calcul du temps et de la batterie. Il reste sur votre appareil.'));
+      make('p','note','Le poids sert seulement au calcul du temps et de la batterie.'));
   }
   return {home,edit};
 }

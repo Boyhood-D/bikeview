@@ -1,7 +1,8 @@
 import {climb} from './route.js';
 import {DRIVES,BATTERIES,EXTRAS,driveOf,modesOf} from './systems.js';
 
-// Everything stays on the device: small things in localStorage, rides and photos in IndexedDB.
+// Everything is first on the device: small things in localStorage, rides and photos in IndexedDB.
+// With an account, cloud.js keeps a copy of them. What still has to be sent is noted in 'sync', in the same step as the change.
 const KEY='bikeview-';
 export function read(name,fallback){
   try{const raw=localStorage.getItem(KEY+name);return raw&&raw.length<1e6?JSON.parse(raw)??fallback:fallback;}catch{return fallback;}
@@ -13,8 +14,8 @@ export function write(name,value){
 let opening;
 function open(){
   return opening??=new Promise((done,fail)=>{
-    const request=indexedDB.open('bikeview',2);
-    request.onupgradeneeded=()=>{for(const name of ['rides','photos','log','trip'])if(!request.result.objectStoreNames.contains(name))request.result.createObjectStore(name,{keyPath:'id'});};
+    const request=indexedDB.open('bikeview',3);
+    request.onupgradeneeded=()=>{for(const name of ['rides','photos','log','trip','sync'])if(!request.result.objectStoreNames.contains(name))request.result.createObjectStore(name,{keyPath:'id'});};
     request.onsuccess=()=>{request.result.onversionchange=()=>{request.result.close();opening=null;};done(request.result);};
     request.onerror=()=>{opening=null;fail(request.error);};
   });
@@ -29,27 +30,38 @@ async function run(table,mode,work){
 }
 export const all=table=>run(table,'readonly',store=>store.getAll());
 export const get=(table,id)=>run(table,'readonly',store=>store.get(id));
-export const put=(table,value)=>run(table,'readwrite',store=>store.put(value));
-export const remove=(table,id)=>run(table,'readwrite',store=>store.delete(id));
-// The ride under way becomes an entry of the log, in one step.
-export async function finish(entry){
+// The records an account keeps, and the note that one of them changed.
+export const KEPT=['rides','log','photos'];
+const note=(change,kind,local,gone=false)=>{if(KEPT.includes(kind))change.objectStore('sync').put({id:kind+'_'+local,kind,local,gone,n:Math.random()});};
+const told=()=>dispatchEvent(new Event('localchange'));
+async function alter(tables,work){
   const base=await open();
-  return new Promise((done,fail)=>{
-    const change=base.transaction(['log','trip'],'readwrite');change.objectStore('log').put(entry);change.objectStore('trip').delete('now');
+  await new Promise((done,fail)=>{
+    const change=base.transaction([...new Set([...tables,'sync'])],'readwrite');work(change);
     change.oncomplete=()=>done();change.onerror=change.onabort=()=>fail(change.error??Error('Storage refused'));
   });
 }
+export const put=(table,value)=>alter([table],change=>{change.objectStore(table).put(value);note(change,table,value.id);}).then(()=>{if(KEPT.includes(table))told();});
+export const remove=(table,id)=>alter([table],change=>{change.objectStore(table).delete(id);note(change,table,id,true);}).then(()=>{if(KEPT.includes(table))told();});
+// From the account: written without a note, and never over a change that was not sent yet.
+export const take=(table,id,value)=>alter([table],change=>{change.objectStore('sync').get(table+'_'+id).onsuccess=({target})=>{if(target.result)return;const store=change.objectStore(table);value?store.put(value):store.delete(id);};});
+// Sent: the note goes, unless the record changed again meanwhile.
+export const sent=one=>alter([],change=>{const store=change.objectStore('sync');store.get(one.id).onsuccess=({target})=>{if(target.result?.n===one.n)store.delete(one.id);};});
+// A new account on this device: what it does not hold yet has to be sent.
+export const noteAll=known=>alter(KEPT,change=>{for(const kind of KEPT)change.objectStore(kind).getAllKeys().onsuccess=({target})=>{for(const local of target.result)if(!known.has(kind+'_'+local))note(change,kind,local);};});
+// The ride under way becomes an entry of the log, in one step.
+export const finish=entry=>alter(['log','trip'],change=>{change.objectStore('log').put(entry);change.objectStore('trip').delete('now');note(change,'log',entry.id);}).then(told);
 // Several records at once: all of them are kept, or none. What is already there stays as it is.
 export async function add(tables){
   const names=Object.keys(tables),base=await open();let added=0,known=0;
   return new Promise((done,fail)=>{
-    const change=base.transaction(names,'readwrite');
-    for(const name of names)for(const entry of tables[name]){const store=change.objectStore(name);store.getKey(entry.id).onsuccess=({target})=>{if(target.result!==undefined){known++;return;}added++;store.put(entry);};}
-    change.oncomplete=()=>done({added,known});change.onerror=change.onabort=()=>fail(change.error??Error('Storage refused'));
+    const change=base.transaction([...names,'sync'],'readwrite');
+    for(const name of names)for(const entry of tables[name]){const store=change.objectStore(name);store.getKey(entry.id).onsuccess=({target})=>{if(target.result!==undefined){known++;return;}added++;store.put(entry);note(change,name,entry.id);};}
+    change.oncomplete=()=>{done({added,known});told();};change.onerror=change.onabort=()=>fail(change.error??Error('Storage refused'));
   });
 }
 export async function erase(){
-  for(const table of ['rides','photos','log','trip'])await run(table,'readwrite',store=>store.clear());
+  for(const table of ['rides','photos','log','trip','sync'])await run(table,'readwrite',store=>store.clear());
   for(const name of Object.keys(localStorage))if(name.startsWith(KEY))localStorage.removeItem(name);
 }
 
@@ -63,13 +75,13 @@ export function cleanBike(bike){
   const drive=bosch?Object.hasOwn(DRIVES,bike.drive)&&DRIVES[bike.drive].kinds.includes(kind)?bike.drive:'unknown':null,system=bosch?'bosch':'other';
   const wh=between(bike?.battery?.wh,100,2000,500),model=bosch?BATTERIES.find(([name,size])=>name===bike.battery?.model&&size===wh)?.[0]??null:null;
   return {
-    id:typeof bike?.id==='string'&&bike.id.length<80?bike.id:crypto.randomUUID(),name:String(bike?.name??'').trim().slice(0,40)||'Mon vélo',kind,type:among(bike?.type,TYPES),
+    id:typeof bike?.id==='string'&&/^[\w-]{1,79}$/.test(bike.id)?bike.id:crypto.randomUUID(),name:String(bike?.name??'').trim().slice(0,40)||'Mon vélo',kind,type:among(bike?.type,TYPES),
     weight:between(bike?.weight,5,80,powered?24:13),factor:between(bike?.factor,.6,1.6,1),
     system,drive,battery:powered?{wh,model,health:between(bike?.battery?.health,.5,1,1),extra:driveOf({system,kind,drive})?.system==='smart'?EXTRAS.find(([,size])=>size===bike.battery?.extra)?.[1]??0:0}:null,
     motor:powered?bosch?'mid':among(bike?.motor,MOTORS):null,mode:Object.hasOwn(modesOf({system,kind,drive}),bike?.mode)?bike.mode:'tour',
   };
 }
-const title=value=>String(value??'').trim().slice(0,80)||'Balade',ident=value=>typeof value==='string'&&value.length>0&&value.length<80;
+const title=value=>String(value??'').trim().slice(0,80)||'Balade',ident=value=>typeof value==='string'&&/^[\w-]{1,79}$/.test(value);
 // Only the sentences BikeView writes itself may be shown and read aloud on the road.
 const TURN=/^(Au rond-point, sortie \d{1,2}|Faites demi-tour|(Légèrement|Serrez|Virage serré|Tournez) à (gauche|droite))$/,MARKS=['left','right','turn','round'];
 // Rides kept by an older version have no place for each ground: they show it as not known.
@@ -102,14 +114,18 @@ export const cleanRider=rider=>({weight:between(rider?.weight,30,200,70),level:M
 const line=(value,limit)=>typeof value==='string'?value.replace(/\s+/g,' ').trim().slice(0,limit):'';
 export const cleanMe=me=>({name:line(me?.name,30),bio:line(me?.bio,160)});
 
+// Twenty bikes can be added by hand. Two phones that meet in one account may hold more: none is thrown away.
+export const ROOM=200;
 export const state={
-  bikes:[].concat(read('bikes',[])).slice(0,20).map(cleanBike),
+  bikes:[].concat(read('bikes',[])).slice(0,ROOM).map(cleanBike),
   rider:cleanRider(read('rider',{})),
   me:cleanMe(read('me',{})),
   chosen:read('chosen',null),
   get bike(){return this.bikes.find(({id})=>id===this.chosen)??this.bikes[0]??null;},
+  // What another window wrote.
+  refresh(){this.bikes=[].concat(read('bikes',[])).slice(0,ROOM).map(cleanBike);this.rider=cleanRider(read('rider',{}));this.me=cleanMe(read('me',{}));this.chosen=read('chosen',null);},
   // Apart from the rest: a second window that changes a bike leaves the profile alone.
-  keepMe(){return write('me',cleanMe(this.me));},
+  keepMe(){const kept=write('me',cleanMe(this.me));told();return kept;},
   save(){
     const saved=[write('bikes',this.bikes),write('rider',this.rider),write('chosen',this.chosen)].every(Boolean);
     dispatchEvent(new Event('profilechange'));

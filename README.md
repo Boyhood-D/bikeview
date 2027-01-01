@@ -4,7 +4,7 @@
 
 ## Overview
 
-**BikeView Switzerland is in beta.** Plan rides in Switzerland for free, in French, German, Italian or English, without an account. Skip the opening questionnaire and tour to go straight to the map.
+**BikeView Switzerland is in beta.** Plan rides in Switzerland for free, in French, German, Italian or English. An account is optional. Skip the opening questionnaire and tour to go straight to the map.
 
 **[Open BikeView](https://boyhood-d.github.io/bikeview/)** · add it to your home screen to use it like an app.
 
@@ -16,7 +16,8 @@
 - **Your range, your way** — Count the weather or only the bike, and set the charge you leave with. See the best moments to leave.
 - **Mes balades** — Save a ride, import a GPX track or export one to take along.
 - **Progresser** — Log rides and try timed home workouts.
-- **Profil** — Add a name, a few words and a photo if you like, and see your distance, climb and latest rides. Nothing is shared and there is no account. Save regular bikes and 25 or 45 km/h e-bikes. Choose from 48 Bosch drive versions, riding modes and batteries, including PowerMore 250.
+- **Profil** — Add a name, a few words and a photo if you like, and see your distance, climb and latest rides. Nothing is published. Save regular bikes and 25 or 45 km/h e-bikes. Choose from 48 Bosch drive versions, riding modes and batteries, including PowerMore 250.
+- **Optional account** — Sign up with an email address and your profile, bikes, photos, rides and settings are saved by themselves. Change phones or clear the app, sign in, and everything is back. Delete the account and its copy whenever you want. See [what is kept and where](docs/PRIVACY.md#with-an-account).
 - **In your pocket** — Look at the route, put the phone away, take it out again. BikeView finds your place on the line and shows the next three turns. Ask for another route or the way back at any time, and find the Swiss emergency numbers with your coordinates.
 
 ## Get started
@@ -35,6 +36,8 @@ On a browser that supports installation, use its install or home screen command.
 
 Valhalla finds a route, with BRouter as a backup. BikeView combines each stretch’s slope and surface, rider and bike with the MeteoSwiss forecast for the place and time of each passage, including whether the wind comes from ahead, the side or behind. The reserve warning uses the higher consumption estimate. Recording actual battery use can refine later estimates. The [model notes](docs/MODEL.md) explain the assumptions in French.
 
+Records are always written on the device first. With an account, [cloud.js](web/cloud.js) then sends what changed to Firebase, as soon as there is a connection. It uses plain requests, without the Firebase library. The [rules](firestore.rules) let each confirmed person read and write their own records only.
+
 The app and saved rides can open offline while browser storage lasts. Maps, searches, new routes, forecasts and closure checks need a connection. Opening a saved ride online can trigger new lookups. Read [what gets sent](docs/PRIVACY.md) before choosing a private address.
 
 ## Good to know
@@ -43,14 +46,16 @@ The app and saved rides can open offline while browser storage lasts. Maps, sear
 - Planned routes stay in Switzerland, with a margin of 40 metres for roads that run along the border. Imported GPX tracks are kept as they are.
 - Routing can miss restrictions, particularly for fast e-bikes. Closure reports cover selected official routes. Follow signs and stop somewhere safe to read the screen.
 - A web app stops while the phone is locked. It gives no spoken turns from a pocket and finds your place again when you unlock. For spoken turns, keep the screen on in the settings. Exercise suggestions are general information.
-- Public services can be slow or unavailable. Back up rides before clearing browser data.
+- Public services can be slow or unavailable. Without an account, back up rides before clearing browser data. With one, wait until **Tout est sauvegardé** shows in the profile.
 
 ## Development
 
 Run `node --test` or `npm test`. To redraw the PNG icons from `icon.svg`, run `node scripts/icons.mjs <path of Chrome>`. After changing anything in `web/`, run `npm run files` and test again. This refreshes the worker version and the SHA-256 list in `web/files.json`.
 
+To host your own copy with accounts, create a Firebase project with email and password sign-in and a Firestore database, authorise your domain in Authentication, publish `firestore.rules`, and replace the three values at the top of `web/cloud.js` and the Firestore address in the content security policy of `web/index.html`.
+
 Serve `web/` unchanged. The worker checks each file before installing a complete update. Existing tabs keep their version until closed. The Pages workflow validates the site before deploying from main when Pages is configured.
 
 ## Credits and license
 
-Built by Boyhood in the same family as [RailView](https://github.com/Boyhood-D/railview). [MIT](LICENSE) for BikeView. The routing profile adapts BRouter’s trekking profile ([MIT](https://github.com/abrensch/brouter/blob/master/LICENSE), © 2019 BRouter contributors). MapLibre GL JS, swisstopo, SwitzerlandMobility, BRouter, © OpenStreetMap contributors and Open-Meteo have their own [licences and terms](docs/SOURCES.md).
+Built by Boyhood in the same family as [RailView](https://github.com/Boyhood-D/railview). [MIT](LICENSE) for BikeView. The routing profile adapts BRouter’s trekking profile ([MIT](https://github.com/abrensch/brouter/blob/master/LICENSE), © 2019 BRouter contributors). MapLibre GL JS, swisstopo, SwitzerlandMobility, BRouter, © OpenStreetMap contributors, Open-Meteo and Firebase have their own [licences and terms](docs/SOURCES.md).

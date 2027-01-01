@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 bêta · 2027-01-01
+
+- An optional free account, with an email address and a password. Your profile, bikes, photos, rides, log and settings are saved by themselves and come back on another phone or after clearing the app.
+- The address is confirmed by email, and a forgotten password is replaced the same way.
+- The app keeps working without an account and offline. Changes are sent once there is a connection.
+- **Tout effacer** asks whether to clear this phone only or the account too. The account and its copy can be deleted at any time.
+- The privacy page says what is kept, where, and who can read it.
+
 ## 0.4.0 bêta · 2027-01-01
 
 - **Mon vélo** becomes **Profil**: an optional photo, name and short text, your total distance, climb, rides and longest ride, and your latest rides.

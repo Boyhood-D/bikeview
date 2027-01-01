@@ -1,13 +1,28 @@
 # Privacy in BikeView
 
-BikeView has no account, advertising or audience analytics. It stores your records in the browser profile you use. Online planning still shares location information.
+BikeView has no advertising or audience analytics, and an account is optional. Without one, your records stay in the browser profile you use. With one, a copy is also kept online. Online planning still shares location information.
 
 ## On this device
 
 - Local storage holds preferences, the optional name and text of your profile, rider and bike settings. IndexedDB holds photos of you and your bikes, saved rides and the ride log. Cache Storage holds the app files.
-- Photo resizing, GPX parsing, battery calculations and route matching run locally. BikeView does not upload your backup, photos, weight or ride log.
+- Photo resizing, GPX parsing, battery calculations and route matching run locally. Without an account, BikeView does not upload your photos, weight or ride log.
 - The five places chosen last are kept in local storage to suggest them again. They can include your home. **Tout effacer** removes them.
 - Location access is optional. You can search or tap the map instead. Once allowed, the position is read each time the app opens, to fill in the start and centre the map. Following a ride uses a position watch until stopped. During a ride, its route and your last position on it are kept on the device so it can resume, and are deleted when you finish. The map can request new tiles as you move. Optional spoken turns use the browser's voice service, which may process text remotely.
+
+## With an account
+
+The account is optional. It exists so that you find your records again when you change phones or clear the app. Only what has been sent can come back: the profile shows **Tout est sauvegardé** when nothing is waiting. Large photos are made smaller first.
+
+- **What is kept:** your profile, weight and level, bikes, photos, saved rides, ride log, road preferences and settings. Recent places, the ride under way and your live position are not copied. A saved ride can show where you live or work.
+- **Where:** Cloud Firestore, a service of Google Firebase, in the Zurich region (`europe-west6`). Your email address and password are handled by Firebase Authentication, which may process them outside Switzerland. BikeView never stores the password and cannot read it. See [Firebase’s privacy page](https://firebase.google.com/support/privacy).
+- **When:** saving starts once you have confirmed your address through the link sent by email. Until then everything stays on the device.
+- **Who can read it:** only your account, through the app. The person who runs BikeView administers the Firebase project and could technically read the records, rides and photos included. Data is encrypted in transit and on Google’s servers, but not end to end.
+- **What for:** only to give you your records back. Nothing is sold, published or used for advertising. The address only serves for sign-in, confirmation and password emails.
+- **How long:** until you delete it. A record you delete leaves an empty marker, with its random identifier and the date, so your other devices delete it too. It goes with the account. If another device is still signed in when you delete the account, sign out there too: it could send a last record for up to an hour.
+- **Sign out** removes the records from the device and keeps them in the account. **Supprimer mon compte** erases the online records, the account and the records on the device. Google can keep technical logs and backups for a limited time under its own terms.
+- On the device, a token keeps you signed in. Changing your password ends the other sessions within an hour.
+
+To see, correct or export your records, use the app: **Réglages → Mes données** makes a copy. For any other request, open an [issue](https://github.com/Boyhood-D/bikeview/issues) without personal details.
 
 ## When connected
 
@@ -29,4 +44,4 @@ For a sensitive trip, choose a public meeting point and review exports before sh
 
 In **Réglages → Mes données**, **Créer une copie** downloads a JSON file with your profile, bike and rider data, rides and the log. Photos are excluded. Keep the file private. **Restaurer** reads it locally and adds what is missing. Rides and bikes already on the device stay as they are.
 
-**Tout effacer** removes BikeView records and preferences. To remove the app cache and permissions too, clear the site's data and reset location access in the browser. This may affect other apps on the same origin. Downloads, shared copies and provider logs are separate. Storage limits, private browsing and browser cleanup can remove local data.
+**Tout effacer** removes BikeView records and preferences. With an account, it first asks whether to clear this phone only or the account as well. To remove the app cache and permissions too, clear the site's data and reset location access in the browser. This may affect other apps on the same origin. Downloads, shared copies and provider logs are separate. Storage limits, private browsing and browser cleanup can remove local data.
