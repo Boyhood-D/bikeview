@@ -5,7 +5,6 @@ import {say,locale} from './lang.js';
 import {sleeper} from './mascot.js';
 import {turnTo,shut} from './motion.js';
 import {fromGpx,climb} from './route.js';
-import {outline} from './chart.js';
 
 const date=value=>new Date(value).toLocaleDateString(locale(),{day:'numeric',month:'long',year:'numeric'});
 
@@ -33,7 +32,7 @@ export function createRides({onOpen,onPlan}){
       try{await remove(table,entry.id);await shut(row);draw();toast(done,{label:'Annuler',run:()=>put(table,entry).then(()=>draw(),()=>toast('La balade n’a pas pu être remise.'))});}catch{toast('La suppression a échoué.');}
     });
     const year=new Date().getFullYear(),done=log.filter(({date})=>new Date(date).getFullYear()===year),sum=key=>done.reduce((total,ride)=>total+(ride[key]??0),0);
-    const saved=()=>[rides.length?make('ul','rows',rides.map(ride=>make('li',null,make('button',{type:'button',class:'row',onclick:()=>onOpen(ride)},ride.route.points.length>1?outline(ride.route):icon('way'),make('span','text',make('strong',null,named(ride.name)),make('small',null,`${km(ride.route.distance)}${ride.route.heights===false?'':`, ${metres(ride.route.ascent)} de montée`}`))),bin('rides',ride,ride.name,'Balade supprimée.')))):
+    const saved=()=>[rides.length?make('ul','rows',rides.map(ride=>make('li',null,make('button',{type:'button',class:'row',onclick:()=>onOpen(ride)},icon('way'),make('span','text',make('strong',null,named(ride.name)),make('small',null,`${km(ride.route.distance)}${ride.route.heights===false?'':`, ${metres(ride.route.ascent)} de montée`}`))),bin('rides',ride,ride.name,'Balade supprimée.')))):
         make('div','scene',sleeper(),make('h3',null,'Aucune balade pour l’instant'),make('p','note','Enregistrez un itinéraire pour le retrouver ici, même sans connexion. Le fond de carte a besoin d’internet.'),make('button',{type:'button',class:'main-action',onclick:onPlan},'Préparer une balade')),
       make('button',{type:'button',class:'quiet',onclick:()=>input.click()},icon('folder'),'Importer un fichier GPX')];
     const ridden=()=>[log.length?[make('div','card',make('h3',null,say('En {0}',String(year))),make('dl','facts',[['Distance',km(sum('distance'))],['Montée',metres(sum('ascent'))],['Sorties',String(done.length)]].map(([name,value])=>make('div',null,make('dt',null,name),make('dd',null,value))))),

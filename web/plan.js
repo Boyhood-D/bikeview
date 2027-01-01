@@ -8,7 +8,7 @@ import {clothing,difficulty,rules,comfort,bestStarts} from './advice.js';
 import {place,find} from './place.js';
 import {toGpx,haversine,bearing,pointAt} from './route.js';
 import {cat} from './mascot.js';
-import {profile,outline} from './chart.js';
+import {profile} from './chart.js';
 import {legend} from './legend.js';
 import {GROUNDS} from './map.js';
 import {wishes} from './welcome.js';
@@ -214,9 +214,7 @@ export function createPlan({map,sheet,onFollow,goTo,onWelcome,onUnblock}){
     const fresh=()=>{info.result=analyse(route,bike,state.rider,info.weather,plan.start,plan.charge/100,plan.sky);};
     const settle=info.settle=()=>{if(info.read){const at={start:plan.start,charge:plan.charge/100};info.weather=info.read(info.result.timeAt);info.weather=info.read(timesOf(ride(route,bike,state.rider,{...at,hours:info.weather.hours})));}fresh();
       info.best=info.read?bestStarts(info.read,info.result.timeAt,info.result.seconds,Date.now(),(weather,start)=>ride(route,bike,state.rider,{hours:weather.hours,start}).seconds):null;};
-    // The loops are compared once and in the same way, without the weather.
-    const compare=info.compare=()=>{info.others=routes.length>1?routes.map(one=>ride(one,bike,state.rider,{hours:[],start:plan.start,charge:1}).seconds):[];};
-    compare();fresh();render();legend(route);marks();map.routes(routes,index,{emptyAt:info.result.battery?.emptyAt??null,grow});
+    fresh();render();legend(route);marks();map.routes(routes,index,{emptyAt:info.result.battery?.emptyAt??null,grow});
     const step=(work,done,failed)=>{const now=work=>value=>{if(mine.signal.aborted||details!==mine)return;work(value);render();};return work.then(now(done),now(failed)).catch(error=>console.error(error));};
     const signal=mine.signal;
     if(navigator.onLine){
@@ -231,7 +229,7 @@ export function createPlan({map,sheet,onFollow,goTo,onWelcome,onUnblock}){
   // The stations are shown while their list is read: elsewhere they would hide the route.
   const close=list=>{const near=list.filter(({gap})=>gap<1200);return (near.length>2?near:list).slice(0,8);};
   const marks=()=>riding||pins(part==='infos'&&latest?.stations?close(latest.stations).map(station=>({...station,kind:'station'})):[]);
-  const again=()=>{latest.compare();latest.settle();render();map.routes(routes,chosen,{emptyAt:latest.result.battery?.emptyAt??null,move:false});};
+  const again=()=>{latest.settle();render();map.routes(routes,chosen,{emptyAt:latest.result.battery?.emptyAt??null,move:false});};
   function batteryCard(route,bike,result){
     const info=latest,known=Boolean(info.weather)||!plan.sky,waiting=!known&&!info.weatherNote;
     if(route.heights===false)return make('div','card',make('p','verdict tight',icon('warn'),'Batterie non calculée'),make('p','note','Ce tracé n’a pas d’altitudes. Sans la montée, l’estimation serait trompeuse.'));
@@ -339,8 +337,8 @@ export function createPlan({map,sheet,onFollow,goTo,onWelcome,onUnblock}){
     };
     view.replaceChildren(...[
       head(routes.length>1?'Choisissez une boucle':saved?named(saved.name):named(route.name),iconButton('back','Modifier la recherche',leave)),
-      routes.length>1&&make('div','choices',routes.map((one,i)=>make('button',{type:'button',class:'choice','aria-pressed':String(i===chosen),onclick:()=>i!==chosen&&show(i)},outline(one),make('strong',null,km(one.distance)),make('small',null,duration(info.others[i]*result.seconds/info.others[chosen])),make('small',one.heights===false?null:{'aria-label':say('{0} de montée',metres(one.ascent))},one.heights===false?'Montée inconnue':'↗ '+metres(one.ascent)),keptAs[i]&&icon('save')))),
-      routes.length===1&&make('dl','facts',[['Distance',km(route.distance)],['Montée',route.heights===false?'Inconnue':metres(route.ascent)],['Temps',duration(result.seconds)]].map(([name,value])=>make('div',null,make('dt',null,name),roll(make('dd',null,value),name)))),
+      routes.length>1&&make('div','choices',routes.map((one,i)=>make('button',{type:'button',class:'choice','aria-pressed':String(i===chosen),onclick:()=>i!==chosen&&show(i)},make('strong',null,km(one.distance)),keptAs[i]&&icon('save')))),
+      make('dl','facts',[['Distance',km(route.distance)],['Montée',route.heights===false?'Inconnue':metres(route.ascent)],['Temps',duration(result.seconds)]].map(([name,value])=>make('div',null,make('dt',null,name),roll(make('dd',null,value),name)))),
       make('p','note',say('Difficulté pour vous : {0}.',say(result.difficulty.label)),' ',say(haversine(route.points[0],route.points.at(-1))<300?'Départ {0} à {1}, retour vers {2}, sans les pauses.':'Départ {0} à {1}, arrivée vers {2}, sans les pauses.',day(plan.start),clock(plan.start),clock(end))),
       glance(route,bike,result),
       ...warnings(route,bike),

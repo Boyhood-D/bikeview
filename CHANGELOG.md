@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.2 bêta · 2027-01-01
+
+Choosing a loop is simpler.
+
+- Each loop shows only its distance. Touch one to see it on the map, with its distance, climb and time.
+- The small drawings of the loops are gone, here and in the saved rides.
+
 ## 0.9.1 bêta · 2027-01-01
 
 What can be touched now looks like it.

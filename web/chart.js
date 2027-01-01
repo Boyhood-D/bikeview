@@ -5,14 +5,6 @@ import {pointAt,samples} from './route.js';
 import {slopeClass,GROUNDS} from './map.js';
 import {tonesOf,swatches} from './legend.js';
 
-// The outline of a ride seen from above, as small as an icon: it is how one loop is told from another.
-export function outline({points}){
-  const every=Math.max(1,Math.floor(points.length/90)),line=points.filter((_,i)=>i%every===0||i===points.length-1),flat=Math.cos(line[0].lat*Math.PI/180);
-  const xs=line.map(({lon})=>lon*flat),ys=line.map(({lat})=>-lat),left=Math.min(...xs),top=Math.min(...ys),wide=Math.max(...xs)-left,high=Math.max(...ys)-top,scale=52/Math.max(wide,high,1e-6);
-  const at=i=>[6+(52-wide*scale)/2+(xs[i]-left)*scale,6+(52-high*scale)/2+(ys[i]-top)*scale].map(value=>value.toFixed(1)),start=at(0);
-  return svg('svg',{class:'outline',viewBox:'0 0 64 64','aria-hidden':'true'},svg('path',{d:'M'+line.map((_,i)=>at(i).join(' ')).join('L')}),svg('circle',{cx:start[0],cy:start[1],r:4.5}));
-}
-
 const W=360,H=132,TOP=14,LOW=110;
 export function profile(route,{emptyAt=null,onSpot,mode='slope',spot=null}){
   const end=route.points.at(-1).dist,parts=samples(route.points,Math.min(140,Math.max(20,Math.round(end/60)))),eles=parts.map(({ele})=>ele);
