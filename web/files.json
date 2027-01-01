@@ -1,7 +1,7 @@
 {
   "account.js": "72Mfd/Ws5PSkcJXGvJPnoWazBy28w21EDeD1Bz0mNDo=",
   "advice.js": "xTPjBhuFPFhwoEGOo7vEObRetnL1mXFHKvHHi+UVqUk=",
-  "app.css": "vyrxywUZ+AE68pG0rfPXut/lK79wIMevyz1l0hJISDU=",
+  "app.css": "kyh5SVoyC1T41c44gAMsZoI+yiBSxuUUMtV5P+8JNsE=",
   "app.js": "gTxqqmLNY2W5uk+UJ3NdmOV0EqZx5VnHrIsfx2DIHyY=",
   "app.webmanifest": "atzNpykd1xYo4wZ7TQSK8Im/1TFMlfpcrKfzhETSvag=",
   "art.js": "uwYJwnXa/HI2jGosoeLAnsKzihEgQ2ohqonFeD+D2j0=",
@@ -38,7 +38,7 @@
   "route.js": "Nw6dCbrpWh23oYQJrl3+ISCs8+GkQfzd6E1nTiZ25qQ=",
   "router.js": "0hnxEXwsH7fV6N6kupg4Vt0utwozz6OXDPIP+xIGErc=",
   "services.js": "49gMPgYYVhJ4jQZfiTfR3uT6jI2vZsV5vrs+LFUAG0E=",
-  "settings.js": "XoxukETwOFMmgFifd0tNM/eLs+FD7o/XLza7CS5fhlA=",
+  "settings.js": "ZvClqDiebhqLUJDCBxQ9AAacWu1cnwLLkzi2z2q046M=",
   "sheet.js": "LOjTeQrVjRyVQmYZDa29aooE6XZMsUvsyWUYfDDQzjs=",
   "store.js": "w9gVXSvpF14g8tkNjOAoCB14Tc/ZmbnMyJZ/LAOKmVM=",
   "systems.js": "zpcp9Qo3V8ZsWr/e0MLmX+psFKJtvznubUyEprVPrNw=",
@@ -52,8 +52,8 @@
   "vendor/overpass-LICENSE.txt": "huX/JccB7ERtILGoWwLubTbehQOnKIpMlI9UWYCa8fA=",
   "vendor/overpass.woff2": "KSF++K3vX2wFn+tGG9sCk0ggX8Iz3JtsqGBLDQaKwIY=",
   "vendor/phosphor-LICENSE.txt": "tbHx2hEtGOohR97P1I3cG/K1rrbCZTgVeTQOlbFaK7I=",
-  "welcome.js": "JAthhE54EvQPa+Ek3TKK1dxVrYpol5g262t2T36FS/E=",
+  "welcome.js": "oIOp1T8sym7ESMJ7heo4BhrNkrFajyDcVlXzCpdij8k=",
   "words.js": "4Bsf/3kV6YEoPiS7hpEz68kCoRYzJB2Q12YiCpEWhUY=",
   "workout.js": "F5/KLpHLYqSo+gqS1Jy24AO2B3z85HOSdrT+mFEjY6k=",
-  "sw.js": "ZMB6vQY8b+8pqbV9tj2wAem+uq7tNQWl1OehOJyR7A8="
+  "sw.js": "J6idyKZ0gmkOYOQaJSwUJq6uhAQIn693r0DOukleaqM="
 }

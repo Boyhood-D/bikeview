@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.1 bêta · 2027-01-01
+
+What can be touched now looks like it.
+
+- Everything you can press is a white key with a firm edge, and goes down under the finger. What is only to be read stays flat on the page.
+- Lists, folded details, the days of the week, filters and the back button all follow this one rule, in light and dark.
+- The parts of a page are marked as buttons again, and links in the text are underlined.
+
 ## 0.9.0 bêta · 2027-01-01
 
 A calmer, flatter interface with its own character, and a much quicker start.
