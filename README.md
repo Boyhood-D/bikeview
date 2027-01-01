@@ -14,7 +14,7 @@
 
 **BikeView Switzerland is a free planner for bike rides in Switzerland.** Ask for a loop or a way from A to B, see whether your battery will last in the weather of the day, and follow the route from your pocket. It runs in any modern browser, in French, German, Italian and English, with an optional account. BikeView is in beta.
 
-<p align="center"><img src="docs/readme/ride.jpg" width="260" alt="A loop from Bern with its slope, climb, time, battery and weather"> <img src="docs/readme/follow.jpg" width="260" alt="Following a ride: the next turn, what is left, the climb and the arrival time"> <img src="docs/readme/progress.jpg" width="260" alt="The week: minutes of endurance, days of strength and the plan of each day"></p>
+<p align="center"><img src="docs/readme/ride.jpg" width="260" alt="Three loops from Bern, each with its real shape, distance, time and climb"> <img src="docs/readme/follow.jpg" width="260" alt="Following a ride: the next turn, what is left, the climb and the arrival time"> <img src="docs/readme/progress.jpg" width="260" alt="The week: minutes of endurance, days of strength and the plan of each day"></p>
 
 ## Highlights
 

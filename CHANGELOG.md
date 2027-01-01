@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.0 bêta · 2027-01-01
+
+A calmer, flatter interface with its own character, and a much quicker start.
+
+- **New look**: plain lists and clear lines instead of stacked cards, a solid bar at the bottom, and Overpass, a typeface drawn from the lettering of road signs.
+- **Each loop shows its real shape**, in the choice of loops and in your saved rides.
+- **Quicker start on a phone**: the first page no longer waits for the map, which arrives just after.
+- **Effacer les lieux récents**, in Données et confidentialité, removes the last places searched and nothing else.
+- Easier with a screen reader, a keyboard or reduced animations: the sliders of the presentation have a name, the account page keeps your place while it saves, and borders are easier to see.
+- The map library is checked for known flaws every week.
+
 ## 0.8.0 bêta · 2027-01-01
 
 A map from the air, a new Progrès page and a calmer ride screen.

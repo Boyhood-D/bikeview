@@ -8,7 +8,7 @@ import {clothing,difficulty,rules,comfort,bestStarts} from './advice.js';
 import {place,find} from './place.js';
 import {toGpx,haversine,bearing,pointAt} from './route.js';
 import {cat} from './mascot.js';
-import {profile} from './chart.js';
+import {profile,outline} from './chart.js';
 import {legend} from './legend.js';
 import {GROUNDS} from './map.js';
 import {wishes} from './welcome.js';
@@ -339,8 +339,8 @@ export function createPlan({map,sheet,onFollow,goTo,onWelcome,onUnblock}){
     };
     view.replaceChildren(...[
       head(routes.length>1?'Choisissez une boucle':saved?named(saved.name):named(route.name),iconButton('back','Modifier la recherche',leave)),
-      routes.length>1&&make('div','choices',routes.map((one,i)=>make('button',{type:'button',class:'choice','aria-pressed':String(i===chosen),onclick:()=>i!==chosen&&show(i)},make('strong',null,km(one.distance)),make('small',null,duration(info.others[i])),make('small',one.heights===false?null:{'aria-label':say('{0} de montée',metres(one.ascent))},one.heights===false?'Montée inconnue':'↗ '+metres(one.ascent)),keptAs[i]&&icon('save')))),
-      make('dl','facts',[['Distance',km(route.distance)],['Montée',route.heights===false?'Inconnue':metres(route.ascent)],['Temps',duration(result.seconds)]].map(([name,value])=>make('div',null,make('dt',null,name),roll(make('dd',null,value),name)))),
+      routes.length>1&&make('div','choices',routes.map((one,i)=>make('button',{type:'button',class:'choice','aria-pressed':String(i===chosen),onclick:()=>i!==chosen&&show(i)},outline(one),make('strong',null,km(one.distance)),make('small',null,duration(info.others[i]*result.seconds/info.others[chosen])),make('small',one.heights===false?null:{'aria-label':say('{0} de montée',metres(one.ascent))},one.heights===false?'Montée inconnue':'↗ '+metres(one.ascent)),keptAs[i]&&icon('save')))),
+      routes.length===1&&make('dl','facts',[['Distance',km(route.distance)],['Montée',route.heights===false?'Inconnue':metres(route.ascent)],['Temps',duration(result.seconds)]].map(([name,value])=>make('div',null,make('dt',null,name),roll(make('dd',null,value),name)))),
       make('p','note',say('Difficulté pour vous : {0}.',say(result.difficulty.label)),' ',say(haversine(route.points[0],route.points.at(-1))<300?'Départ {0} à {1}, retour vers {2}, sans les pauses.':'Départ {0} à {1}, arrivée vers {2}, sans les pauses.',day(plan.start),clock(plan.start),clock(end))),
       glance(route,bike,result),
       ...warnings(route,bike),

@@ -21,7 +21,7 @@ import {begin} from './cloud.js';
 const settings=window.bikeviewSettings,status=(text='')=>{$('status').textContent=say(text);$('status').hidden=!text;};
 let pages=null,follow=null,tab='plan';
 
-const map=await createMap({
+const map=createMap({
   async onPick(spot,{route,span}){
     if(follow?.on)return;
     if(pages.plan.choose(route))return;
@@ -95,6 +95,8 @@ async function enter(){
   if(there.width>60)country.animate([{transform:'none'},{transform:`translate(${there.left-box.left}px,${there.top-box.top}px) scale(${there.width/box.width})`}],{duration:900,easing:'cubic-bezier(.65,0,.2,1)',fill:'forwards'});
   setTimeout(()=>{intro.remove();root.classList.remove('entering');},1000);
 }
+// The page is painted first: the library of the map is as large as all the rest.
+requestAnimationFrame(()=>setTimeout(()=>map.bring()));if(document.hidden)map.bring();
 const resumed=await follow.resume();
 if(resumed){document.documentElement.classList.remove('opening');$('intro').remove();legend(follow.route);}
 else{

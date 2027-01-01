@@ -16,7 +16,7 @@ export function swap(view,change,{side=1,from=view}={}){
     ghost.style.top=top+'px';
   }
   change();scroller.scrollTop=0;
-  if(!ghost){if(!document.hidden)view.animate([{opacity:0},{opacity:1}],{duration:120});return;}
+  if(!ghost){if(!calm()&&!document.hidden)view.animate([{opacity:0},{opacity:1}],{duration:120});return;}
   leaving=ghost;scroller.append(ghost);
   const done=()=>{ghost.remove();if(leaving===ghost)leaving=null;};
   ghost.animate([{opacity:1,transform:'none'},{opacity:0,transform:`translateX(${side*-22}px)`}],{duration:150,easing:OUT,fill:'forwards'}).finished.then(done,done);

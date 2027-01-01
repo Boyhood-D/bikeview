@@ -44,4 +44,6 @@ For a sensitive trip, choose a public meeting point and review exports before sh
 
 In **Réglages → Données et confidentialité**, **Créer une copie** downloads a JSON file with your profile, bike and rider data, rides, the log and finished workouts. Photos are excluded. Keep the file private. **Restaurer** reads it locally and adds what is missing. Rides and bikes already on the device stay as they are.
 
+**Effacer les lieux récents**, in the same settings, removes only the last places chosen in the search.
+
 **Tout effacer** removes BikeView records and preferences. With an account, it first asks whether to clear this phone only or the account as well. To remove the app cache and permissions too, clear the site's data and reset location access in the browser. This may affect other apps on the same origin. Downloads, shared copies and provider logs are separate. Storage limits, private browsing and browser cleanup can remove local data.

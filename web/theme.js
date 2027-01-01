@@ -12,7 +12,7 @@
     root.dataset.theme=dark?'dark':'light';
     root.dataset.motion=settings.motion==='reduced'||settings.motion==='auto'&&still.matches?'reduced':'full';
     root.dataset.base=settings.base;root.dataset.text=settings.text;root.dataset.zoom=settings.zoom;
-    document.querySelector('meta[name=theme-color]').content=dark?'#0f1b16':'#dce8d8';
+    document.querySelector('meta[name=theme-color]').content=dark?'#0f1b16':'#e3e9de';
     if(was&&was!==root.dataset.theme)dispatchEvent(new Event('themechange'));
   }
   system.addEventListener('change',apply);still.addEventListener('change',apply);apply();

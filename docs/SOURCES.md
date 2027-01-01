@@ -34,7 +34,7 @@ Fast e-bikes use a standard fastbike profile. Mountain bikes on Chemins use mtb,
 - BikeView adapts BRouter’s trekking profile by Arndt Brenschede and contributors under the [MIT licence](https://github.com/abrensch/brouter/blob/master/LICENSE). Copyright (c) 2019 BRouter contributors. The [MIT permission and warranty terms](../LICENSE) apply to this profile.
 
 - [MapLibre GL JS](https://maplibre.org/) renders the map. Its modules, worker and stylesheet ship locally under the [BSD 3-Clause licence](../web/vendor/maplibre-LICENSE.txt). No CDN or MapLibre account is involved.
-- [Fredoka](https://github.com/hafontia/Fredoka-One), the typeface of titles and figures, ships locally under the [SIL Open Font License 1.1](../web/vendor/fredoka-LICENSE.txt).
+- [Overpass](https://github.com/RedHatOfficial/Overpass), the typeface of the whole app, drawn from the lettering of road signs, ships locally under the [SIL Open Font License 1.1](../web/vendor/overpass-LICENSE.txt).
 - [Phosphor Icons](https://github.com/phosphor-icons/core), the two-tone pictures in `web/icons.js`, ships locally under the [MIT License](../web/vendor/phosphor-LICENSE.txt).
 - The cat and the icons are original drawings of this project, under its MIT licence.
 - [Geolocation](https://developer.mozilla.org/en-US/docs/Web/API/Geolocation_API) supplies position with permission. Optional [speech synthesis](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesis) receives turn instructions. Device and browser provider terms apply.

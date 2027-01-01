@@ -1,6 +1,6 @@
 // The windows of the optional account: create it, sign in, confirm the address, a new password, leave or delete.
 import {get} from './store.js';
-import {make,fill,icon,iconButton,segments,field,opener,toast,ask} from './dom.js';
+import {make,fill,icon,iconButton,segments,field,opener,toast,ask,steady} from './dom.js';
 import {file} from './motion.js';
 import {say,locale} from './lang.js';
 import {cloud,SHORTEST,signUp,signIn,again,confirmed,forgotten,sync,signOut,close as closeAccount} from './cloud.js';
@@ -122,7 +122,7 @@ export function openAccount(wanted,after){
 globalThis.addEventListener?.('cloudchange',()=>{
   if(!box.open)return;
   if(page==='check'&&cloud.account?.verified){toast('Adresse confirmée. La sauvegarde commence.');shut();}
-  else if(page==='home')draw();
+  else if(page==='home'){const at=box.scrollTop;steady(box,draw);box.scrollTop=at;}
 });
 
 // What the profile shows: an offer, or the state of the copy.

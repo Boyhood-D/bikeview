@@ -117,7 +117,7 @@ export function createWelcome({onDone}){
     }},mark&&icon(mark),make('span','text',make('strong',null,name),text&&make('small',null,text)),icon('check')))));
   }
   function amount({min,max,step,unit,get,set},id){
-    const output=make('output','figure'),tell=value=>{output.replaceChildren(num(value),make('small',null,unit));range.setAttribute('aria-valuetext',`${value} ${unit}`);},range=make('input',{type:'range',min,max,step,value:get(draft),'aria-label':unit,oninput(){draft.asked[id]=Number(this.value);set(draft,Number(this.value));tell(Number(this.value));}});
+    const output=make('output','figure'),tell=value=>{output.replaceChildren(num(value),make('small',null,unit));range.setAttribute('aria-valuetext',`${value} ${unit}`);},range=make('input',{type:'range',min,max,step,value:get(draft),'aria-labelledby':'welcome-title',oninput(){draft.asked[id]=Number(this.value);set(draft,Number(this.value));tell(Number(this.value));}});
     tell(get(draft));
     const nudge=by=>()=>{range.value=Number(range.value)+by;range.dispatchEvent(new Event('input'));};
     return make('div','amount',output,make('div','nudge',iconButton('minus','Moins',nudge(-step)),range,iconButton('plus','Plus',nudge(step))));

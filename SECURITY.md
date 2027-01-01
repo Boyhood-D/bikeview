@@ -2,7 +2,7 @@
 
 Only the latest release is maintained. Please check it before reporting an issue.
 
-Use GitHub's private vulnerability reporting option under Security if enabled. Otherwise ask the maintainer for a private contact in a public issue without disclosing the vulnerability. Include the revision, browser, steps, expected result and impact privately. Replace real tracks, photos and backup data with synthetic examples.
+[Report a vulnerability privately](https://github.com/Boyhood-D/bikeview/security/advisories/new). If that page is not available to you, ask for a private contact in a public issue without disclosing the vulnerability. Include the revision, browser, steps, expected result and impact privately. Replace real tracks, photos and backup data with synthetic examples.
 
 ## Hosting and updates
 
@@ -12,6 +12,6 @@ Use GitHub's private vulnerability reporting option under Security if enabled. O
 - The token that keeps someone signed in is stored in the browser, where the shared origin above applies. Passwords are never stored. A new password ends the other sessions, within the hour that an access already granted can last. For the same reason, another device that is still signed in could send a record during the hour after an account is deleted: it is then unreachable, and the maintainer removes it.
 - There is no end-to-end encryption: the owner of the Firebase project can read the saved records.
 - Keep scripts local and preserve the content security policy. Treat imported files and service responses as untrusted. Never place secrets, such as a service account key, in this static site.
-- Review vendored MapLibre updates, including the worker, CSS and licence. Dependabot covers GitHub Actions. Review pinned revisions before merging.
+- Review vendored MapLibre updates, including the worker, CSS and licence. Each week, a workflow looks for published flaws in the vendored version. Dependabot covers GitHub Actions. Review pinned revisions before merging.
 - Regenerate the file list and run the tests before publishing. Deploy files unchanged. Hashes detect inconsistent downloads. An attacker controlling the host could replace the worker too.
 - Allow existing tabs to close for an update. If a stale installation persists, export local records before clearing site data.
