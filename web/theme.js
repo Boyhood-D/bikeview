@@ -1,18 +1,20 @@
 // Runs before the first paint, so a chosen theme never flashes.
 (()=>{
   const root=document.documentElement,system=matchMedia('(prefers-color-scheme: dark)'),still=matchMedia('(prefers-reduced-motion: reduce)');
-  const choices={theme:['auto','light','dark'],motion:['auto','full','reduced'],text:['normal','large'],opening:['on','off'],line:['slope','ground'],lang:['auto','fr','de','it','en'],voice:['off','on'],awake:['off','on'],overlay:['off','on'],base:['plan','satellite'],zoom:['on','off'],vibrate:['on','off']};
+  const choices={theme:['auto','light','dark'],motion:['auto','full','reduced'],text:['normal','large'],opening:['on','off'],line:['slope','ground'],lang:['auto','fr','de','it','en'],voice:['off','on'],awake:['off','on'],overlay:['off','on'],base:['plan','satellite'],zoom:['on','off'],vibrate:['on','off'],tint:['forest','lagoon','lake','lavender','rose','cherry','cocoa','slate'],focus:['ride','shape']};
   const settings=Object.fromEntries(Object.entries(choices).map(([name,values])=>[name,values[0]]));
   try{
     const raw=localStorage.getItem('bikeview-settings'),kept=raw?.length<4096?JSON.parse(raw):null;
     for(const name in choices)if(choices[name].includes(kept?.[name]))settings[name]=kept[name];
   }catch{}
+  // The page behind the system bar, light then dark: the same as --outside in app.css.
+  const EDGE={forest:['#e3e9de','#0f1b16'],lagoon:['#dbeaed','#0d1b1d'],lake:['#e0e7f2','#121821'],lavender:['#e8e4f1','#191621'],rose:['#f0e3e8','#1f1419'],cherry:['#f0e3e3','#201515'],cocoa:['#efe4de','#1f1610'],slate:['#e5e7e9','#16181a']};
   function apply(){
     const dark=settings.theme==='auto'?system.matches:settings.theme==='dark',was=root.dataset.theme;
     root.dataset.theme=dark?'dark':'light';
     root.dataset.motion=settings.motion==='reduced'||settings.motion==='auto'&&still.matches?'reduced':'full';
-    root.dataset.base=settings.base;root.dataset.text=settings.text;root.dataset.zoom=settings.zoom;
-    document.querySelector('meta[name=theme-color]').content=dark?'#0f1b16':'#e3e9de';
+    root.dataset.tint=settings.tint;root.dataset.base=settings.base;root.dataset.text=settings.text;root.dataset.zoom=settings.zoom;
+    document.querySelector('meta[name=theme-color]').content=EDGE[settings.tint][dark?1:0];
     if(was&&was!==root.dataset.theme)dispatchEvent(new Event('themechange'));
   }
   system.addEventListener('change',apply);still.addEventListener('change',apply);apply();

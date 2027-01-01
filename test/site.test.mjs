@@ -54,7 +54,7 @@ test('remote resources are documented and allowed by the relevant CSP directive'
       assert.ok(sources.includes(host),host);
       // These modules present links to readers. CSP connect-src governs resource loads.
       if(['settings.js','training.js','progress.js','advice.js'].includes(name)&&
-        ['www.geo.admin.ch','schweizmobil.ch','github.com','www.openstreetmap.org','open-meteo.com','maplibre.org','www.bfu.ch','www.who.int','www.bosch-ebike.com','www.nhs.uk','www.bhf.org.uk','firebase.google.com'].includes(host)&&!/\bfetch\s*\(/.test(code))continue;
+        ['www.geo.admin.ch','schweizmobil.ch','github.com','www.openstreetmap.org','open-meteo.com','maplibre.org','www.bfu.ch','www.who.int','www.bosch-ebike.com','www.nhs.uk','www.bhf.org.uk','firebase.google.com','www.harvardhealth.org','pubmed.ncbi.nlm.nih.gov'].includes(host)&&!/\bfetch\s*\(/.test(code))continue;
       assert.ok(connections.some(value=>value.split('/')[2]===host)&&scheme==='https',host);
     }
   }

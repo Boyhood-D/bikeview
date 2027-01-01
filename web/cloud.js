@@ -1,7 +1,7 @@
 // The optional account: an address, a password, and a copy of the records kept by Firebase (Google) in Zurich.
 // Plain requests, no library. Nothing leaves before someone signs in and confirms the address.
 import {state,read,write,all,get,take,sent,noteAll,erase,KEPT,ROOM,cleanBike,cleanRider,cleanMe,cleanRide,cleanLog,workouts} from './store.js';
-import {cleanDone} from './training.js';
+import {cleanDone,FRESH} from './training.js';
 
 // These three values name the project. They are public: the rules in firestore.rules protect the data, not the key.
 const KEY='AIzaSyD417DbhyWg7cvn-_t8EGr9pOOtF6n3dVI',ROOT='projects/bikeview-switzerland/databases/(default)/documents';
@@ -132,17 +132,21 @@ const store=async(path,body,method)=>ask(BASE+path,{body,method,headers:{Authori
 const stamp=[{fieldPath:'changed',setToServerValue:'REQUEST_TIME'}],home=uid=>`${ROOT}/users/${uid}`;
 
 // The profile, the bikes and the choices are one small record. What changed here since the last time wins, the rest follows the account.
-const SETTINGS=['theme','motion','text','opening','line','lang','voice','awake','overlay','base','zoom','vibrate'];
+const SETTINGS=['theme','motion','text','opening','line','lang','voice','awake','overlay','base','zoom','vibrate','tint','focus'];
 // The order of the fields means nothing.
 const plain=value=>Array.isArray(value)?value.map(plain):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,plain(value[key])])):value;
 const same=(a,b)=>JSON.stringify(plain(a))===JSON.stringify(plain(b));
-const local=()=>({me:cleanMe(read('me',{})),rider:cleanRider(read('rider',{})),bikes:[].concat(read('bikes',[])).map(cleanBike),chosen:read('chosen',null),plan:read('plan',{}),days:read('days',3),done:workouts(),settings:Object.fromEntries(SETTINGS.map(name=>[name,read('settings',{})[name]??window.bikeviewSettings.get(name)]))});
+// Says that the workouts of 0.12.0 are known here. An older app drops this mark, as it drops those workouts.
+const MOVES=1;
+const local=()=>({me:cleanMe(read('me',{})),rider:cleanRider(read('rider',{})),bikes:[].concat(read('bikes',[])).map(cleanBike),chosen:read('chosen',null),plan:read('plan',{}),days:read('days',3),done:workouts(),moves:MOVES,settings:Object.fromEntries(SETTINGS.map(name=>[name,read('settings',{})[name]??window.bikeviewSettings.get(name)]))});
 // A version before 0.8.0 knows no workouts: what it leaves out is not taken back.
 // A workout done on either side counts once. One taken back on a side goes from the other too.
-const doneOf=(was,here=[],there=[])=>{const dates=list=>new Set((list??[]).map(({date})=>date)),old=dates(was),a=dates(here),b=dates(there);return cleanDone([...here,...there.filter(({date})=>!a.has(date))].filter(({date})=>!old.has(date)||a.has(date)&&b.has(date)));};
+const doneOf=(was,here=[],there=[],knows=true)=>{const kept=({id})=>!knows&&FRESH.has(id),dates=list=>new Set((list??[]).map(({date})=>date)),old=dates(was),a=dates(here),b=dates(there);return cleanDone([...here,...there.filter(({date})=>!a.has(date))].filter(one=>{const {date}=one;return !old.has(date)||a.has(date)&&b.has(date)||kept(one)&&a.has(date);}));};
+// Settings that came later: a device that has just learned them has not chosen anything yet.
+const BEFORE={tint:'forest',focus:'ride',effort:'medium'};
 export function merge(base,mine,theirs){
   if(!theirs)return mine;
-  const pick=(was,here,there)=>base&&!same(was,here)?here:there??here,fields=name=>Object.fromEntries([...new Set([...Object.keys(theirs[name]??{}),...Object.keys(mine[name]??{})])].map(key=>[key,pick(base?.[name]?.[key],mine[name]?.[key],theirs[name]?.[key])]));
+  const pick=(was,here,there)=>base&&!same(was,here)?here:there??here,fields=name=>Object.fromEntries([...new Set([...Object.keys(theirs[name]??{}),...Object.keys(mine[name]??{})])].map(key=>[key,pick(base?.[name]?.[key]??BEFORE[key],mine[name]?.[key]??BEFORE[key],theirs[name]?.[key])]));
   const bikes=[],by=list=>new Map((list??[]).map(bike=>[bike.id,bike])),was=by(base?.bikes),here=by(mine.bikes),there=by(theirs.bikes);
   for(const id of new Set([...there.keys(),...here.keys()])){
     const old=was.get(id),a=here.get(id),b=there.get(id);
@@ -156,7 +160,7 @@ export function merge(base,mine,theirs){
     else bikes.push(b);
   }
   const me=fields('me');if(!base)for(const key of ['name','bio'])me[key]=theirs.me?.[key]||mine.me?.[key]||'';
-  return {me,rider:fields('rider'),bikes,chosen:pick(base?.chosen,mine.chosen,theirs.chosen),plan:fields('plan'),days:pick(base?.days,mine.days,theirs.days),done:doneOf(base?.done,mine.done,theirs.done??base?.done),settings:fields('settings')};
+  return {me,rider:fields('rider'),bikes,chosen:pick(base?.chosen,mine.chosen,theirs.chosen),plan:fields('plan'),days:pick(base?.days,mine.days,theirs.days),done:doneOf(base?.done,mine.done,theirs.done??base?.done,theirs.moves>=MOVES),moves:MOVES,settings:fields('settings')};
 }
 let quiet=false;
 function apply(next){quiet=true;try{place(next);}finally{quiet=false;}}

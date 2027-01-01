@@ -1,7 +1,7 @@
 // Getting better: the week so far, what to do today, and workouts at home.
 import {$,make,icon,segments,quick,fold,head,km,metres,num,steady,duration} from './dom.js';
 import {state,all,read,write,cleanLog,workouts} from './store.js';
-import {WORKOUTS,GROUPS,GOAL,DAYS,plan,weekOf,weeksOf,dayOf} from './training.js';
+import {WORKOUTS,GROUPS,GOAL,SHAPE,DAYS,plan,weekOf,weeksOf,dayOf} from './training.js';
 import {figure} from './figures.js';
 import {createWorkout,EFFORT,minutes} from './workout.js';
 import {sleeper} from './mascot.js';
@@ -24,7 +24,7 @@ export function createProgress({onPlan}){
   const meter=(mark,name,now,goal,unit)=>{const bar=make('i'),full=now>=goal;bar.style.transform=`scaleX(${Math.min(1,now/goal)})`;return make('div','meter'+(full?' full':''),make('p',null,icon(mark),make('strong',null,name),make('span',null,make('b',null,num(now)),' ',say('sur {0} {1}',String(goal),say(unit))),full&&icon('check')),make('div','track',bar));};
 
   function weekPart(log,lost){
-    const done=workouts(),level=state.rider.level,week=weekOf(log,done),today=(new Date().getDay()+6)%7,rows=plan(level,days),at=picked??today,letters=names();
+    const done=workouts(),level=state.rider.level,week=weekOf(log,done),today=(new Date().getDay()+6)%7,focus=window.bikeviewSettings.get('focus'),rows=plan(level,days,focus),at=picked??today,letters=names();
     const active=({rides,workouts})=>rides.length+workouts.length>0;
     const strip=make('div',{class:'days',role:'group','aria-label':'Jours de la semaine'},week.days.map((day,i)=>{const {workoutId}=rows[i],was=active(day),mark=was?'check':workoutId==='ride'?'bike':workoutId==='rest'?'heart':'legs';
       return make('button',{type:'button',class:`day${was?' done':''}${i===today?' today':''}`,'aria-pressed':String(i===at),'aria-label':`${say(DAYS[i])}, ${say(was?'Fait':workoutId==='ride'?'Balade':workoutId==='rest'?'Repos':WORKOUTS.find(({id})=>id===workoutId).name)}`,onclick(){picked=i===today?null:i;draw().then(()=>view.querySelector('.day-card')?.animate?.([{opacity:0,transform:`translateX(${i>at?14:-14}px)`},{opacity:1,transform:'none'}],{duration:document.documentElement.dataset.motion==='reduced'?1:240,easing:'cubic-bezier(.23,1,.32,1)'}));}},make('span',null,letters[i]),make('i',null,icon(mark)));}));
@@ -34,10 +34,23 @@ export function createProgress({onPlan}){
         meter('time','Endurance',week.minutes,GOAL.minutes,'min'),meter('strength','Renforcement',week.strong,GOAL.days,'jours'),
         fold('goal','info','D’où viennent ces objectifs ?',null,view.querySelector('[data-name=goal]')?.open,make('p','note','L’OMS conseille au moins 150 minutes d’activité modérée par semaine, et le NHS britannique deux jours de renforcement. Les balades, pauses comprises, le home-trainer et la marche comptent comme endurance. Chaque minute compte, même loin de l’objectif.'),
           make('p','note',make('a',{href:'https://www.who.int/initiatives/behealthy/physical-activity',target:'_blank',rel:'noopener noreferrer'},'OMS'),', ',make('a',{href:'https://www.nhs.uk/live-well/exercise/how-to-improve-strength-flexibility/',target:'_blank',rel:'noopener noreferrer'},'NHS')))),
-      make('div','section',make('h3',null,'Mon programme'),strip,dayCard(week.days[at],rows[at],at-today,log,level),
+      make('div','section',make('h3',null,'Mon programme'),goalCard(focus),strip,dayCard(week.days[at],rows[at],at-today,log,level),
         fold('pace','tune','Jours actifs par semaine',String(days),view.querySelector('[data-name=pace]')?.open,make('input',{type:'range',min:1,max:7,value:days,'aria-label':'Jours actifs par semaine',oninput(){this.closest('details').querySelector('summary small').textContent=this.value;},onchange(){days=Number(this.value);picked=null;write('days',days);dispatchEvent(new Event('localchange'));draw();}}),make('p','note','Le programme suit aussi votre niveau, à choisir dans le profil.'))),
       log.length>0&&trend(log),
     ];
+  }
+  // Cycling for its own sake, or cycling with strength and a firm belly beside it.
+  function goalCard(focus){
+    const shape=focus==='shape';
+    return make('div','card wish goal',make('div','wanted',make('h3',null,'Objectif'),segments('Objectif',[['ride','Balade'],['shape','Vélo, force et abdos']],focus,value=>{
+      window.bikeviewSettings.set('focus',value);picked=null;
+      draw();
+    })),make('p',{class:'note','aria-live':'polite'},shape?days>=SHAPE.days?'Trois balades pour le cardio, deux jours de force et d’abdos.':days===4?'Deux balades, deux jours de force et d’abdos.':'Il faut au moins quatre jours actifs pour placer deux jours de force et d’abdos.':'Rouler d’abord, avec un peu de renforcement.'),
+      shape&&days<SHAPE.days&&make('button',{type:'button',class:'quiet',onclick(){days=SHAPE.days;picked=null;write('days',days);dispatchEvent(new Event('localchange'));draw();}},icon('tune'),'Passer à cinq jours'),
+      shape&&fold('belly','info','Et les tablettes de chocolat ?',null,view.querySelector('[data-name=belly]')?.open,
+        make('p','note','Ces exercices musclent le ventre. Que les muscles se voient dépend aussi du corps de chacun et de la graisse qui les recouvre, et faire des abdos ne garantit pas d’en perdre à cet endroit. Le vélo, la force, de vrais repas et du sommeil comptent ensemble.'),
+        make('p','note','Bougez lentement, respirez, et arrêtez le mouvement dès que la posture se perd. Après quelques semaines, si une séance reste facile, essayez-en une plus soutenue.'),
+        make('p','note',make('a',{href:'https://www.harvardhealth.org/staying-healthy/do-more-for-your-core',target:'_blank',rel:'noopener noreferrer'},'Harvard'),', ',make('a',{href:'https://www.nhs.uk/live-well/exercise/how-to-improve-strength-flexibility/',target:'_blank',rel:'noopener noreferrer'},'NHS'),', ',make('a',{href:'https://pubmed.ncbi.nlm.nih.gov/25766455/',target:'_blank',rel:'noopener noreferrer'},'Étude sur les abdos'))));
   }
   function dayCard({date,rides,workouts:done},{day,workoutId},away,log,level){
     const name=away===0?'Aujourd’hui':away===1?'Demain':away===-1?'Hier':day;

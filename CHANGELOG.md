@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.12.0 bêta · 2027-01-01
+
+Stronger beside the bike, in the colour you like.
+
+- **A goal for your week: “Bike, strength, abs”.** With five active days: three rides for cardio, and two days of strength and abs that are never side by side. Your number of active days only changes when you say so. The workouts follow your level.
+- **Six new workouts, eight new moves**: plank, side plank, curl-ups, push-ups and more, each one shown by the cat. They need no equipment.
+- **Straight talk about the six-pack.** BikeView says what ab exercises do, and what they do not do on their own.
+- **Eight colours**: forest, lagoon, lake, lavender, pink, cherry, chocolate and slate, in light and dark. Under Settings, Map and appearance. The colours of slopes and road surfaces keep their meaning.
+
 ## 0.11.0 bêta · 2027-01-01
 
 A calm ride, or one with hills: you choose.

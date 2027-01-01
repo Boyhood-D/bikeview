@@ -5,6 +5,8 @@ const steady='https://www.nhs.uk/live-well/exercise/balance-exercises/'
 const supple='https://www.nhs.uk/live-well/exercise/flexibility-exercises/'
 const bhf='https://www.bhf.org.uk/informationsupport/heart-matters-magazine/activity/strength-exercises'
 export const GOAL={minutes:150,days:2}
+const harvard='https://www.harvardhealth.org/staying-healthy/do-more-for-your-core'
+const muscles='https://www.nhs.uk/live-well/exercise/how-to-improve-strength-flexibility/'
 const stop='Arrêtez en cas de douleur ou de malaise.'
 const step=(name,seconds,tip,effort='Facile',more)=>({name,seconds,effort,tip,...more})
 const repeat=(n,steps)=>Array.from({length:n},()=>steps.map(s=>({...s}))).flat()
@@ -36,6 +38,14 @@ export const exercises={
   heel:['Talons glissés','Sur le dos, genoux fléchis, glissez un talon puis l’autre en respirant.'],
   balance:['Équilibre à quatre pattes','Tendez un bras puis l’autre sans tourner le bassin.'],
   back:['Dos mobile','À quatre pattes, arrondissez doucement le dos puis revenez au neutre.'],
+  plank:['Planche','Sur les avant-bras, corps droit de la tête aux talons. Posez les genoux si le bassin descend.'],
+  knees:['Planche sur les genoux','Avant-bras et genoux au sol, dos droit. Serrez le ventre et respirez.'],
+  lean:['Planche latérale','Sur un avant-bras, soulevez le bassin. Posez les genoux pour que ce soit plus facile.',true],
+  bug:['Bras et jambe opposés','Sur le dos, tendez une jambe et le bras opposé, puis changez. Gardez le bas du dos au sol.'],
+  dog:['Extension à quatre pattes','Tendez un bras et la jambe opposée, sans bouger le bassin. Changez de côté.'],
+  crunch:['Relevés du buste','Sur le dos, décollez les épaules en soufflant, sans tirer sur la nuque.'],
+  climb:['Planche, genou vers la poitrine','Mains au sol, bras tendus, corps droit. Ramenez un genou, puis l’autre, sans vous presser.'],
+  floor:['Pompes au sol','Corps droit, descendez la poitrine vers le sol. Gardez les genoux au sol si besoin.'],
   calf:['Étirement du mollet','Mains au mur, jambe arrière tendue, talon au sol. Avancez sans à-coups.',true],
   thigh:['Étirement de la cuisse','En appui au mur, attrapez une cheville et gardez les genoux proches.',true],
   chest:['Ouverture de la poitrine','Ouvrez les bras en arrière, épaules basses, et respirez.'],
@@ -68,7 +78,7 @@ function trainer(id,name,level,goal,rounds,parts,{warm=300,cool=300}={}) {
 const firm=seconds=>['Allure soutenue',seconds,'Restez assis et gardez assez de souffle pour parler.','Modéré']
 const soft=seconds=>['Pédalage souple',seconds,'Diminuez la résistance et retrouvez une respiration calme.','Facile']
 
-export const GROUPS={legs:'Jambes',core:'Gainage',mobility:'Souplesse',trainer:'Home-trainer'}
+export const GROUPS={legs:'Jambes',body:'Force',core:'Abdos et gainage',mobility:'Souplesse',trainer:'Home-trainer'}
 export const WORKOUTS=[
   circuit('legs','legs','Force des jambes',1,'Renforcer les jambes sans charge.',2,['squat','calves','side']),
   circuit('chair','legs','Jambes avec une chaise',1,'Retrouver de la force en douceur, avec un appui.',2,['sit','lift','kick','calves']),
@@ -76,6 +86,12 @@ export const WORKOUTS=[
   circuit('climb','legs','Jambes pour les montées',2,'Travailler les cuisses et les fessiers, comme en côte.',3,['split','bridge','calves'],bhf),
   circuit('strength','legs','Renforcement complet',2,'Travailler les jambes et les bras.',3,['push','side','squat','calves']),
   circuit('power','legs','Jambes solides',3,'Enchaîner plus longtemps, avec moins de repos.',4,['wide','split','calves','bridge'],bhf,{on:40,off:20}),
+  circuit('gentle','body','Force en douceur',1,'Travailler tout le corps, du mur au tapis.',2,['push','squat','knees','bridge'],muscles),
+  circuit('body','body','Force sans matériel',2,'Jambes, bras, dos et ventre dans la même séance.',3,['floor','split','dog','plank'],muscles),
+  circuit('full','body','Force complète',3,'Travailler tous les grands muscles, avec moins de repos.',4,['floor','wide','dog','split','plank'],muscles,{on:40,off:20}),
+  circuit('trim','core','Abdos en douceur',1,'Le ventre d’abord, sans oublier les jambes et les bras.',2,['knees','squat','bug','push','crunch'],harvard),
+  circuit('plank','core','Abdos et planche',2,'Le ventre et les côtés, avec les jambes et les bras.',3,['plank','split','bug','floor','lean','crunch'],harvard),
+  circuit('abs','core','Abdos solides',3,'Enchaîner sept mouvements, surtout pour le ventre.',3,['plank','wide','climb','floor','lean','bug','crunch'],harvard,{on:40,off:20}),
   circuit('core','core','Gainage au sol',1,'Stabiliser le bassin en respirant.',2,['heel','bridge']),
   circuit('upper','core','Haut du corps',2,'Soulager les mains, les épaules et le dos sur le vélo.',3,['push','dip','punch'],bhf),
   circuit('stability','core','Gainage en mouvement',2,'Contrôler le tronc pendant les mouvements.',3,['balance','back','heel','bridge']),
@@ -106,8 +122,11 @@ export function outline({steps,rounds=1,keys}) {
 }
 
 export const DAYS=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche']
-export function plan(level,daysPerWeek=3) {
-  const choices=level>=2?['ride','strength','stability','after','climb','recovery','mobility']:['ride','legs','core','after','steady','recovery','mobility']
+// shape: cycling stays the main sport, with two days of strength that are never side by side.
+export const SHAPE={days:5}
+export function plan(level,daysPerWeek=3,focus='ride') {
+  const [strong,belly]=level>=3?['full','abs']:level>=2?['body','plank']:['gentle','trim']
+  const choices=focus==='shape'?['ride',strong,'ride',belly,'ride','after','recovery']:level>=2?['ride','strength','stability','after','climb','recovery','mobility']:['ride','legs','core','after','steady','recovery','mobility']
   const count=Math.min(7,Math.max(0,Math.round(daysPerWeek)))
   return DAYS.map((day,i)=>{
     const slot=[1,4,2,5,3,0,6][i]
@@ -115,6 +134,8 @@ export function plan(level,daysPerWeek=3) {
   })
 }
 
+// Workouts an app before 0.12.0 does not know, and would leave out of what it sends.
+export const FRESH=new Set(['gentle','body','full','trim','plank','abs'])
 // A workout that was done. Kept small: which one, when, how long.
 export const DONE=500
 export function cleanDone(list) {
@@ -126,7 +147,7 @@ export function cleanDone(list) {
 // A day that starts at midnight here, also when the clocks change.
 export const dayOf=(date,add=0)=>{const day=new Date(date);return new Date(day.getFullYear(),day.getMonth(),day.getDate()+add)}
 export const mondayOf=date=>dayOf(date,-((new Date(date).getDay()+6)%7))
-// Rides, home trainer and walking count as endurance, legs and core as strength, stretches as neither.
+// Rides, home trainer and walking count as endurance, legs, body and core as strength, stretches as neither.
 export function weekOf(log,done,now=Date.now()) {
   const monday=mondayOf(now)
   const days=Array.from({length:7},(_,i)=>{
@@ -135,7 +156,7 @@ export function weekOf(log,done,now=Date.now()) {
   })
   const group=({id})=>WORKOUTS.find(one=>one.id===id)?.group
   const seconds=days.reduce((sum,{rides,workouts})=>sum+rides.reduce((a,{seconds})=>a+seconds,0)+workouts.filter(one=>group(one)==='trainer'||one.id==='recovery').reduce((a,{seconds})=>a+seconds,0),0)
-  return {days,minutes:Math.round(seconds/60),strong:days.filter(({workouts})=>workouts.some(one=>['legs','core'].includes(group(one)))).length,distance:days.reduce((sum,{rides})=>sum+rides.reduce((a,{distance})=>a+distance,0),0)}
+  return {days,minutes:Math.round(seconds/60),strong:days.filter(({workouts})=>workouts.some(one=>['legs','body','core'].includes(group(one)))).length,distance:days.reduce((sum,{rides})=>sum+rides.reduce((a,{distance})=>a+distance,0),0)}
 }
 export function weeksOf(log,now=Date.now(),count=8) {
   const monday=mondayOf(now)

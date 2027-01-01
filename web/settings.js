@@ -10,11 +10,12 @@ import {groundName} from './layers.js';
 import {openAccount,accountState} from './account.js';
 import {cloud,signOut} from './cloud.js';
 
-export const VERSION='0.11.0';
+export const VERSION='0.12.0';
 const SOURCES=[['swisstopo, geo.admin.ch','Carte, frontière, recherche de lieux, gares','https://www.geo.admin.ch/fr/conditions-utilisation-geoservices'],['SuisseMobile et OFROU','Itinéraires officiels et fermetures','https://schweizmobil.ch/fr/la-suisse-a-velo'],['Valhalla','Calcul des itinéraires, serveur de FOSSGIS, code libre (MIT)','https://github.com/valhalla/valhalla'],['BRouter','Itinéraires de secours, code libre (MIT)','https://github.com/abrensch/brouter'],['OpenStreetMap','Routes et chemins, licence ODbL','https://www.openstreetmap.org/copyright'],['Corriger la carte','Signaler une route fausse à OpenStreetMap','https://www.openstreetmap.org/fixthemap'],['Open-Meteo','Prévisions, licence CC BY 4.0','https://open-meteo.com/'],['Bosch eBike Systems','Moteurs, batteries et niveaux d’aide','https://www.bosch-ebike.com/en/products/riding-modes/bes2'],['Firebase','Comptes et sauvegarde, service de Google','https://firebase.google.com/support/privacy'],['MapLibre GL JS','Affichage de la carte, licence BSD','https://maplibre.org/'],['Overpass','Police de l’app, licence OFL','https://github.com/RedHatOfficial/Overpass'],['Phosphor Icons','Pictogrammes, licence MIT','https://github.com/phosphor-icons/core'],['BPA','Règles et sécurité','https://www.bfu.ch/fr/conseils/faire-du-velo']];
 
 const TONGUES={fr:'Français',de:'Deutsch',it:'Italiano',en:'English'};
 const THEMES={auto:'Automatique',light:'Clair',dark:'Sombre'};
+const TINTS={forest:'Forêt',lagoon:'Lagon',lake:'Lac',lavender:'Lavande',rose:'Rose',cherry:'Cerise',cocoa:'Chocolat',slate:'Ardoise'};
 const WHERE={granted:'Autorisée',denied:'Bloquée',prompt:'À autoriser',none:'Absente'};
 // Where the way back of a page leads, when it is not the first list.
 const PARENT={privacy:'data',install:'help'};
@@ -63,7 +64,7 @@ export function createSettings({onErase,onLayers,onTour,onLanguage,onUnblock,onE
       make('ol','steps',(device()==='ios'?['Ouvrez cette page dans Safari.','Touchez le bouton Partager.','Choisissez « Sur l’écran d’accueil ».']:['Ouvrez le menu du navigateur.','Choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil ».']).map(text=>make('li',null,text)))],
     home:()=>[head('Réglages'),
       group(opener('user','Compte',accountState(),()=>openAccount())),
-      group(opener('look','Carte et apparence',THEMES[settings.get('theme')],()=>open('look')),opener('globe','Langue',TONGUES[language()],()=>open('lang'))),
+      group(opener('look','Carte et apparence',TINTS[settings.get('tint')],()=>open('look')),opener('globe','Langue',TONGUES[language()],()=>open('lang'))),
       group(opener('bike','Pendant la balade',settings.get('awake')==='on'?'Écran allumé':'En poche',()=>open('ride')),opener('pin','Position',WHERE[place.state],locate)),
       group(opener('sos','Aide et urgence','112, 144',()=>open('help')),opener('lock','Données et confidentialité','',()=>open('data')),opener('info','À propos',VERSION,()=>open('about'))),
       make('footer','beta',bicycle(),make('p',null,make('strong',null,`BikeView Switzerland ${VERSION}`),make('span','tag','Version bêta')),make('p','note','En test : des erreurs sont possibles.'))],
@@ -73,6 +74,7 @@ export function createSettings({onErase,onLayers,onTour,onLanguage,onUnblock,onE
     lang:()=>[back('Langue'),make('ul','rows answers',[['auto','Langue de l’appareil'],...Object.entries(TONGUES)].map(([code,name])=>make('li',null,make('button',{type:'button',class:'row',lang:code==='auto'?null:code,'aria-pressed':String(settings.get('lang')===code),onclick(){swap(view,()=>{onLanguage(code);draw();},{side:0});}},make('strong',null,name),icon('check')))))],
     look:()=>[back('Carte et apparence'),
       group(opener('layers','Fond de carte',groundName(),onLayers)),
+      make('div','card tints',make('h3',null,'Couleur'),make('div',{class:'swatches',role:'group','aria-label':'Couleur'},Object.entries(TINTS).map(([name,title])=>make('button',{type:'button',class:'swatch','data-tint':name,'aria-pressed':String(settings.get('tint')===name),onclick(){for(const one of this.parentElement.children)one.setAttribute('aria-pressed',String(one===this));soften(()=>settings.set('tint',name));}},make('i',null,icon('check')),make('span',null,title))))),
       make('div','rows settings',choice('theme','Apparence',Object.entries(THEMES)),choice('text','Taille du texte',[['normal','Normale'],['large','Grande']])),
       group(turn('zoom','Boutons de zoom','on','off','Deux doigts suffisent sur un téléphone')),
       group(turn('opening','Animation d’ouverture'),toggle('Animations',document.documentElement.dataset.motion==='full',on=>settings.set('motion',on?still()?'full':'auto':'reduced'),still()?'Votre appareil demande de les réduire':null))],

@@ -82,3 +82,13 @@ test('workouts done on two phones are joined, and one taken back stays away',()=
   assert.deepEqual(merge(base,side({done:[one(1e12),one(2e12),one(3e12)]}),side({done:[one(2e12),one(4e12)]})).done.map(({date})=>date),[2e12,3e12,4e12]);
   assert.deepEqual(merge(null,side({done:[one(1e12)]}),side()).done.map(({date})=>date),[1e12]);
 });
+
+test('an older app neither erases the new workouts nor do new settings win by being new',()=>{
+  const one=(id,date)=>({id,date,seconds:600}),base=side({done:[one('abs',1e12),one('legs',2e12)]}),mine=side({done:[one('abs',1e12),one('legs',2e12)]});
+  assert.deepEqual(merge(base,mine,side({done:[]})).done.map(({id})=>id),['abs']);
+  assert.deepEqual(merge(base,mine,side({done:[],moves:1})).done,[]);
+  const had=side({settings:{theme:'auto'}}),now=side({settings:{theme:'auto',tint:'forest',focus:'ride'}}),there=side({settings:{theme:'auto',tint:'cherry',focus:'shape'}});
+  assert.deepEqual(merge(had,now,there).settings,there.settings);
+  assert.equal(merge(side({plan:{}}),side({plan:{}}),side({plan:{effort:'hard'}})).plan.effort,'hard');
+  assert.equal(merge(had,side({settings:{theme:'auto',tint:'lake',focus:'ride'}}),had).settings.tint,'lake');
+});

@@ -23,6 +23,17 @@ test('week respects availability and level',()=>{
     assert.ok(week.every(d=>['ride','rest'].includes(d.workoutId)||WORKOUTS.some(w=>w.id===d.workoutId&&w.level<=Math.max(1,level))))
   }
 })
+test('the shape goal keeps cycling first and its strength days apart',()=>{
+  for(const level of [1,2,3,4])for(let n=1;n<=7;n++){
+    const week=plan(level,n,'shape'),group=week.map(({workoutId})=>WORKOUTS.find(({id})=>id===workoutId)?.group??workoutId)
+    assert.equal(week.filter(d=>d.workoutId!=='rest').length,n)
+    assert.ok(week.every(d=>['ride','rest'].includes(d.workoutId)||WORKOUTS.some(w=>w.id===d.workoutId&&w.level<=level)))
+    const hard=group.map(name=>['body','core','legs'].includes(name)),rides=group.filter(name=>name==='ride').length
+    assert.ok(hard.every((on,i)=>!on||!hard[(i+1)%7]));assert.ok(rides>=hard.filter(Boolean).length)
+    if(n>=4)assert.equal(hard.filter(Boolean).length,2)
+    if(n>=5)assert.equal(rides,3)
+  }
+})
 test('a session is told once, with its rounds',()=>{
   for(const w of WORKOUTS)assert.equal(outline(w).reduce((sum,{times,steps})=>sum+times*steps.filter(({rest})=>!rest).length,0),w.steps.filter(({rest})=>!rest).length,w.id)
 })
