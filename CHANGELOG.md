@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.1 bêta · 2027-01-01
+
+- A new app icon: the same bicycle, simpler and bolder, green and dark on yellow.
+- A clearer presentation on GitHub, with a contribution guide and forms to report a problem or share an idea.
+
 ## 0.7.0 bêta · 2027-01-01
 
 A full audit of the interface, the security and the speed.

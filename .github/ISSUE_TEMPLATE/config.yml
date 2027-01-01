@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Open BikeView
+    url: https://boyhood-d.github.io/bikeview/
+    about: Check that the problem is still there in the latest version.

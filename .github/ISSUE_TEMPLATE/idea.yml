@@ -1,0 +1,11 @@
+name: Share an idea
+description: Something that would make BikeView better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to do?
+      description: Write in French, German, Italian or English. Tell us when it would help you on a ride.
+    validations:
+      required: true
