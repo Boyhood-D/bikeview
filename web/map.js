@@ -1,6 +1,7 @@
 // The map: the swisstopo base, the route coloured by its slope, and the places around it.
 import {Map as Base,Marker,setWorkerUrl,setTrustedTypesPolicy} from './vendor/maplibre-gl.mjs';
 import {$,make,icon,policy} from './dom.js';
+import {haversine} from './route.js';
 
 const STYLE='https://vectortiles.geo.admin.ch/styles/ch.swisstopo.lightbasemap.vt/style.json';
 const HOSTS=['https://vectortiles.geo.admin.ch/','https://vectortiles0.geo.admin.ch/','https://vectortiles1.geo.admin.ch/','https://vectortiles2.geo.admin.ch/','https://vectortiles3.geo.admin.ch/','https://vectortiles4.geo.admin.ch/','https://wmts.geo.admin.ch/'];
@@ -37,11 +38,20 @@ async function style(){
   return copy;
 }
 const nothing={type:'FeatureCollection',features:[]};
+// The head of an arrow, drawn here: it follows the line and tells which way to ride.
+function arrow(){
+  const canvas=document.createElement('canvas'),size=canvas.width=canvas.height=52,pen=canvas.getContext('2d');
+  pen.lineJoin='round';pen.beginPath();pen.moveTo(13,9);pen.lineTo(43,26);pen.lineTo(13,43);pen.lineTo(21,26);pen.closePath();
+  pen.lineWidth=11;pen.strokeStyle=pen.fillStyle=dark()?'#0b1014':'#ffffff';pen.stroke();pen.fill();
+  pen.lineWidth=3;pen.strokeStyle=pen.fillStyle=dark()?'#ffffff':'#17352a';pen.stroke();pen.fill();
+  return pen.getImageData(0,0,size,size);
+}
+const AT_HOME=60;
 
 export async function createMap({onPick,onMove,onTrouble}){
   setTrustedTypesPolicy?.({createScriptURL:url=>policy.createScriptURL(url)});
   setWorkerUrl(new URL('./vendor/maplibre-gl-worker.mjs',import.meta.url).href);
-  let shown={routes:nothing,empty:nothing},overlay=false,room={left:40,right:40,top:60,bottom:60},me=null,pins=[],ready=false,mode='slope',drawn=null,growing=0;
+  let shown={routes:nothing,empty:nothing,way:nothing},overlay=false,room={left:40,right:40,top:60,bottom:60},me=null,pins=[],ready=false,mode='slope',drawn=null,growing=0;
   const empty={version:8,sources:{},layers:[{id:'background',type:'background',paint:{'background-color':dark()?'#182027':'#eef1f2'}}]};
   const map=new Base({container:$('map'),style:empty,bounds:SWISS,fitBoundsOptions:{padding:24},maxBounds:[[0,40],[16,53]],minZoom:5,maxZoom:18,attributionControl:false,pitchWithRotate:false,dragRotate:false,
     transformRequest:url=>HOSTS.some(host=>url.startsWith(host))||url.startsWith(location.origin+'/')||url.startsWith('blob:')?{url}:{url:location.origin+'/blocked'}});
@@ -60,6 +70,8 @@ export async function createMap({onPick,onMove,onTrouble}){
     map.addLayer({id:'route-gravel',type:'line',source:'routes',filter:tone('gravel'),layout:{'line-join':'round'},paint:{'line-color':colour(),'line-width':width(4,8),'line-dasharray':[2.200,.7]}});
     map.addLayer({id:'route-rough',type:'line',source:'routes',filter:tone('rough'),layout:{'line-join':'round'},paint:{'line-color':colour(),'line-width':width(4,8),'line-dasharray':[.8,.6]}});
     map.addLayer({id:'empty',type:'line',source:'empty',layout:{'line-cap':'butt'},paint:{'line-color':dark()?'#0b1014':'#ffffff','line-width':width(1.6,3),'line-dasharray':[1.5,1.5]}});
+    map.addImage('arrow',arrow(),{pixelRatio:2});map.addSource('way',{type:'geojson',data:shown.way});
+    map.addLayer({id:'way',type:'symbol',source:'way',layout:{'symbol-placement':'line','symbol-spacing':['interpolate',['linear'],['zoom'],9,26,12,44,15,100],'icon-image':'arrow','icon-size':['interpolate',['linear'],['zoom'],8,.55,15,.95],'icon-keep-upright':false,'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-padding':0}});
     map.addLayer({id:'hit',type:'line',source:'routes',filter:['==',['get','main'],false],paint:{'line-color':'#000','line-width':24,'line-opacity':0}});
   }
   map.on('style.load',()=>{layers();ready=true;});
@@ -117,10 +129,13 @@ export async function createMap({onPick,onMove,onTrouble}){
         for(const feature of main){if(left<2)break;const line=feature.geometry.coordinates;visible.push(line.length<=left?feature:{...feature,geometry:{type:'LineString',coordinates:line.slice(0,left)}});left-=line.length;}
         map.getSource('routes')?.setData(part===1?shown.routes:{type:'FeatureCollection',features:visible});
       }
-      if(part<1)growing=requestAnimationFrame(step);else map.getSource('empty')?.setData(shown.empty);
+      if(part<1)growing=requestAnimationFrame(step);else{map.getSource('empty')?.setData(shown.empty);map.getSource('way')?.setData(shown.way);}
     };
-    map.getSource('routes')?.setData(nothing);map.getSource('empty')?.setData(nothing);growing=requestAnimationFrame(step);
+    map.getSource('routes')?.setData(nothing);map.getSource('empty')?.setData(nothing);map.getSource('way')?.setData(nothing);growing=requestAnimationFrame(step);
   }
+  // At the place of the rider, the blue point is enough: the start is not drawn over it.
+  let spotted=null;
+  const clear=()=>{for(const {marker,kind,lon,lat} of pins)if(kind==='start')marker.getElement().hidden=Boolean(spotted)&&haversine(spotted,{lon,lat})<AT_HOME;};
   const api={
     map,
     // Slope or ground: the same line, told in another way.
@@ -132,18 +147,20 @@ export async function createMap({onPick,onMove,onTrouble}){
       const route=routes[chosen];drawn={routes,chosen,emptyAt};cancelAnimationFrame(growing);
       shown={routes:{type:'FeatureCollection',features:routes.flatMap((one,i)=>segments(one,i===chosen,i))},
         empty:route&&emptyAt!==null?{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:route.points.filter(({dist})=>dist>=emptyAt).map(({lon,lat})=>[lon,lat])}}:nothing};
+      shown.way=route?{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:route.points.map(({lon,lat})=>[lon,lat])}}:nothing;
       if(shown.empty.geometry?.coordinates.length<2)shown.empty=nothing;
-      if(grow&&route&&!calm()&&!document.hidden)trace();else{map.getSource('routes')?.setData(shown.routes);map.getSource('empty')?.setData(shown.empty);}
+      if(grow&&route&&!calm()&&!document.hidden)trace();else{map.getSource('routes')?.setData(shown.routes);map.getSource('empty')?.setData(shown.empty);map.getSource('way')?.setData(shown.way);}
       if(route&&move)fit(route.points);
     },
     pins(places){
-      for(const pin of pins)pin.remove();
+      for(const {marker} of pins)marker.remove();
       pins=places.map(({lon,lat,kind,name,label,onclick})=>{
         const element=make(onclick?'button':'div',{class:'pin '+kind,title:name,'aria-label':name,...onclick&&{onclick:event=>{event.stopPropagation();onclick();}}},kind==='station'?icon('train'):label??'');
-        return new Marker({element}).setLngLat([lon,lat]).addTo(map);
-      });
+        return {marker:new Marker({element}).setLngLat([lon,lat]).addTo(map),kind,lon,lat};
+      });clear();
     },
     me(position){
+      spotted=position??null;clear();
       if(!position){me?.remove();me=null;return;}
       me??=new Marker({element:make('div','me',make('i'))}).setLngLat([position.lon,position.lat]).addTo(map);
       me.setLngLat([position.lon,position.lat]);

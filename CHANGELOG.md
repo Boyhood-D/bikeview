@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.2 bêta · 2027-01-01
+
+- Arrows along the route show which way to ride.
+- When you start from your own position, only the blue point is drawn there, without the **A** over it.
+
 ## 0.3.1 bêta · 2027-01-01
 
 - On a phone, what you write stays in view above the keyboard, with the places found right under it. This also holds for the details of your bike and for renaming a ride.
