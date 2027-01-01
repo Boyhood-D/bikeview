@@ -156,7 +156,7 @@ export function merge(base,mine,theirs){
     // A name changed here and a weight changed there are both kept.
     else if(old&&(!same(old.kind,a.kind)||!same(old.system,a.system)))bikes.push(a);
     else if(old&&(!same(old.kind,b.kind)||!same(old.system,b.system)))bikes.push(b);
-    else if(old){const join=(was,here,there)=>Object.fromEntries(Object.keys(here).map(key=>[key,same(was?.[key],here[key])?there[key]:here[key]]));const bike=join(old,a,b);if(old.battery&&a.battery&&b.battery)bike.battery=join(old.battery,a.battery,b.battery);bikes.push(bike);}
+    else if(old){const join=(was,here,there)=>Object.fromEntries(Object.keys({...there,...here}).map(key=>[key,same(was?.[key],here[key])?there[key]:here[key]]));const bike=join(old,a,b);if(old.battery&&a.battery&&b.battery)bike.battery=join(old.battery,a.battery,b.battery);bikes.push(bike);}
     else bikes.push(b);
   }
   const me=fields('me');if(!base)for(const key of ['name','bio'])me[key]=theirs.me?.[key]||mine.me?.[key]||'';

@@ -74,3 +74,17 @@ test('battery capacities include both mounts and PowerMore separately',async()=>
   assert.deepEqual(EXTRAS,[['PowerMore 250',250]])
   assert.ok(!packs.has('PowerMore 250'))
 })
+
+test('every Bosch mode can be chosen, and Off asks nothing of the motor',async()=>{
+  const {modesOf,support}=await import('../web/systems.js'),{ride,battery}=await import('../web/energy.js');
+  const names=more=>Object.keys(modesOf(bike(more)));
+  assert.deepEqual(names({drive:'unknown'}),['off','ecoplus','eco','tour','tourplus','auto','sport','emtb','emtbplus','sprint','turbo','race','cargo']);
+  assert.ok(names({drive:'unknown',kind:'e45'}).includes('limit'));
+  assert.ok(!names({drive:'cx'}).includes('race'));assert.equal(bike({drive:'cx',mode:'race'}).mode,'tour');
+  const wide=bike({drive:'cx',mode:'race',allModes:true});assert.equal(wide.mode,'race');assert.equal(support(wide),4);assert.equal(names({drive:'cx',allModes:true}).length,13);
+  assert.ok(!('allModes' in bike({drive:'cx'}))&&!('allModes' in bike({drive:'unknown',allModes:true})));
+  for(const [drive,d] of Object.entries(DRIVES))for(const [mode,share] of Object.entries(d.modes))assert.equal(modesOf({system:'bosch',kind:d.kinds[0],drive})[mode],share);
+  const route={points:[0,1,2].map(i=>({lon:7,lat:47+i*.0045,dist:i*500,ele:500+i*10})),distance:1000,surfaces:{paved:1}},off=bike({drive:'cx',mode:'off'}),tour=bike({drive:'cx'});
+  const calm=ride(route,off,rider);assert.equal(calm.motorWh,0);assert.ok(calm.seconds>ride(route,tour,rider).seconds);
+  assert.equal(battery(route,off,rider).verdict,'ok');assert.ok(battery(route,off,rider).likely<battery(route,tour,rider).likely);assert.equal(reach(off,rider),null);
+});

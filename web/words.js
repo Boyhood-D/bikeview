@@ -1212,4 +1212,9 @@ export const words=[
 ['Cerise','Kirsche','Ciliegia','Cherry'],
 ['Chocolat','Schokolade','Cioccolato','Chocolate'],
 ['Ardoise','Schiefer','Ardesia','Slate'],
+['Sans aide. La batterie ne sert qu’à l’écran et aux phares.','Ohne Unterstützung. Der Akku versorgt nur Display und Licht.','Senza assistenza. La batteria alimenta solo schermo e luci.','No help. The battery only powers the display and lights.'],
+['Tous les modes Bosch','Alle Bosch-Modi','Tutte le modalità Bosch','All Bosch modes'],
+['Un mode de votre vélo manque ? Affichez-les tous.','Fehlt ein Modus Ihres Velos? Zeigen Sie alle an.','Manca una modalità della vostra bici? Mostratele tutte.','Is a mode of your bike missing? Show them all.'],
+['Choisissez votre moteur pour ne voir que ses modes.','Wählen Sie Ihren Motor, um nur seine Modi zu sehen.','Scegliete il vostro motore per vedere solo le sue modalità.','Choose your motor to see only its modes.'],
+['Mode {0} choisi.','Modus {0} gewählt.','Modalità {0} scelta.','{0} mode chosen.'],
 ];

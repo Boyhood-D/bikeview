@@ -1,5 +1,5 @@
 import {bearing} from './route.js'
-import {DRIVES,driveOf,support as supportOf} from './systems.js'
+import {DRIVES,driveOf,modesOf,support as supportOf} from './systems.js'
 
 const bikes = {
   city:[.009,.7], trekking:[.008,.62], road:[.005,.4],
@@ -124,7 +124,7 @@ export function ride(route,bike,rider,{hours=[],start}={}) {
     :Math.min(fast?500:250,power*ratio*(fast?1.55:1))
   const boost=support && drive?.boost && ratio===4
     ?Math.min(ceiling,power*6):support
-  const cutoff=fast && !(drive?.modes?.limit && bike.mode==='limit')?45/3.6:25/3.6
+  const cutoff=fast && !(bike.mode==='limit' && Object.hasOwn(modesOf(bike),'limit'))?45/3.6:25/3.6
   const efficiency=({mid:.79,rear:.76,front:.73})[hub?'rear':bike.motor]??.79
   const factor=clamp(bike.factor??1,.6,1.6)
   const initial=+(new Date(start??hours[0]?.time??0))
@@ -154,7 +154,7 @@ export function ride(route,bike,rider,{hours=[],start}={}) {
     // Display and lights all along, and getting back to speed after each stop.
     const pace=Math.min(result.speed,cutoff)
     const restart=mass*pace*pace/2/.95/3600*STOPS*length/1000*support/(power+support)/efficiency
-    const extraWh=support?(AUXILIARY*duration/3600+restart)*factor:0
+    const extraWh=bike.kind!=='muscle'?(AUXILIARY*duration/3600+restart)*factor:0
     legs.push({dist:b.dist,speed:result.speed,motorWh:wh,extraWh})
   }
   if (![seconds,riderWh,motorWh].every(Number.isFinite)) throw Error('Données de trajet incomplètes')
@@ -194,7 +194,8 @@ export function battery(route,bike,rider,conditions={},trip) {
 }
 
 export function reach(bike,rider,{climbPerKm=10,temp=15}={}) {
-  if (bike.kind==='muscle') return null
+  // Without help there is no range to speak of: the legs decide.
+  if (bike.kind==='muscle' || bike.mode==='off') return null
   const points=[0,1,2].map(i=>({lon:7,lat:47+i*.0045,dist:i*500,ele:500+(i%2)*climbPerKm}))
   const b=battery({points,distance:1000,surfaces:{paved:1}},bike,rider,{hours:[{temp}]})
   return {low:b.usable/b.high,likely:b.usable/b.likely,high:b.usable/b.low}

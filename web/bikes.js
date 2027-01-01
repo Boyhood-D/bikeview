@@ -7,7 +7,7 @@ import {state,cleanBike,get,put,remove} from './store.js';
 import {createProfile,KIND,TYPE} from './profile.js';
 import {ME,shrink} from './portrait.js';
 import {reach} from './energy.js';
-import {BATTERIES,driveOf,drivesBySystem,modesOf,modeName,modeText} from './systems.js';
+import {BATTERIES,driveOf,drivesBySystem,modesOf,modeChoices,canWiden,modeName,modeText} from './systems.js';
 
 const MOTOR={mid:'Pédalier',rear:'Roue arrière',front:'Roue avant'};
 
@@ -47,7 +47,7 @@ export function createBikes({onAdd,onRides}){
     const tell=()=>{
       const weight=view.querySelector('[data-name=more] summary small');if(weight)weight.textContent=`${num(bike.weight)} kg`;
       const far=reach(bike,state.rider,{climbPerKm:10,temp:15});
-      range.replaceChildren(...far?[make('h3',null,'Autonomie estimée'),make('p','reach',`${Math.round(far.low)} à ${Math.round(far.high)} km`),make('p','note',say('En mode {0}, à 15 °C, avec 10 m de montée par km. Chaque balade a son propre calcul.',modeName(bike.mode)),Math.abs(bike.factor-1)>.02&&' '+say('Ajustée selon vos sorties.'))]:[]);range.hidden=!far;
+      const off=bike.mode==='off';range.replaceChildren(...off?[make('h3',null,'Autonomie estimée'),make('p','note',modeText('off'))]:far?[make('h3',null,'Autonomie estimée'),make('p','reach',`${Math.round(far.low)} à ${Math.round(far.high)} km`),make('p','note',say('En mode {0}, à 15 °C, avec 10 m de montée par km. Chaque balade a son propre calcul.',modeName(bike.mode)),Math.abs(bike.factor-1)>.02&&' '+say('Ajustée selon vos sorties.'))]:[]);range.hidden=!far&&!off;
     };
     const range=make('div','card'),numeric=(label,value,min,max,unit,save)=>field(label,make('input',{type:'number',inputmode:'decimal',min,max,value,onchange(){save(this);}}),unit);
     const spot=icon('bike'),[actions,input]=chooser(bike.id,()=>edit(bike));
@@ -74,7 +74,9 @@ export function createBikes({onAdd,onRides}){
         numeric('Santé de la batterie',Math.round(bike.battery.health*100),50,100,'En %. Neuve : 100',input=>{change({battery:{...bike.battery,health:input.value/100}});input.value=Math.round(bike.battery.health*100);})),
       bosch&&driveOf(bike).system==='smart'&&make('div','rows',toggle('PowerMore 250 en plus',bike.battery.extra>0,on=>change({battery:{...bike.battery,extra:on?250:0}}),'La petite batterie d’appoint de Bosch')),
       electric&&!bike.battery.model&&make('p','note','Seulement des V et des Ah ? Multipliez-les : 36 V × 14 Ah donnent 504 Wh. Avec deux batteries, additionnez les Wh.'),
-      electric&&make('div','section',make('h3',null,'Assistance habituelle'),segments('Assistance habituelle',Object.keys(modesOf(bike)).map(mode=>[mode,modeName(mode)]),bike.mode,mode=>{const row=$('scroller').scrollTop;change({mode},bosch);told.textContent=say(modeText(mode));$('scroller').scrollTop=row;}),told),
+      electric&&make('div','section',make('h3',null,'Assistance habituelle'),segments('Assistance habituelle',modeChoices(bike),bike.mode,mode=>{const row=$('scroller').scrollTop;change({mode},bosch);told.textContent=say(modeText(mode));$('scroller').scrollTop=row;}),told,
+        bosch&&bike.drive==='unknown'&&make('p','note','Choisissez votre moteur pour ne voir que ses modes.')),
+      canWiden(bike)&&make('div','rows',toggle('Tous les modes Bosch',bike.allModes===true,on=>{const row=$('scroller').scrollTop;change({allModes:on},true);$('scroller').scrollTop=row;},'Un mode de votre vélo manque ? Affichez-les tous.')),
       make('div','folds',fold('more','look','Réglages avancés',`${num(bike.weight)} kg`,more,...[
       electric&&!bosch&&make('div','section',make('h3',null,'Place du moteur'),segments('Place du moteur',Object.entries(MOTOR),bike.motor,motor=>change({motor}))),
       numeric('Poids du vélo',bike.weight,5,80,'En kg, batterie comprise',input=>{change({weight:input.value});input.value=bike.weight;}),

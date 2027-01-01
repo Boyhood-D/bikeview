@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.12.1 bêta · 2027-01-01
+
+All the Bosch modes, for your bike and for each ride.
+
+- **Motor not known? Every mode is there**, from Off to Cargo, instead of four.
+- **“All Bosch modes”**: one switch, on the page of your bike and under Ride, when your bike has a mode that its motor does not usually offer.
+- **Off** can be chosen: the time and effort are then those of your legs alone.
+- The modes now go from the lightest help to the strongest.
+
 ## 0.12.0 bêta · 2027-01-01
 
 Stronger beside the bike, in the colour you like.

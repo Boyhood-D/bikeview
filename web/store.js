@@ -87,7 +87,9 @@ export function cleanBike(bike){
     id:typeof bike?.id==='string'&&/^[\w-]{1,79}$/.test(bike.id)?bike.id:crypto.randomUUID(),name:text(bike?.name).trim().slice(0,40)||'Mon vélo',kind,type:among(bike?.type,TYPES),
     weight:between(bike?.weight,5,80,powered?24:13),factor:between(bike?.factor,.6,1.6,1),
     system,drive,battery:powered?{wh,model,health:between(bike?.battery?.health,.5,1,1),extra:driveOf({system,kind,drive})?.system==='smart'?EXTRAS.find(([,size])=>size===bike.battery?.extra)?.[1]??0:0}:null,
-    motor:powered?bosch?'mid':among(bike?.motor,MOTORS):null,mode:Object.hasOwn(modesOf({system,kind,drive}),text(bike?.mode))?bike.mode:'tour',
+    motor:powered?bosch?'mid':among(bike?.motor,MOTORS):null,mode:Object.hasOwn(modesOf({system,kind,drive,allModes:bike?.allModes}),text(bike?.mode))?bike.mode:'tour',
+    // Only written when chosen, so that a bike saved before stays the same bike.
+    ...bosch&&drive!=='unknown'&&bike.allModes===true&&{allModes:true},
   };
 }
 const title=value=>text(value).trim().slice(0,80)||'Balade',ident=value=>typeof value==='string'&&/^[\w-]{1,79}$/.test(value);

@@ -1,5 +1,6 @@
 // Support is motor power divided by rider power. Variable modes use estimates.
 const labels={
+  off:['Off','Sans aide. La batterie ne sert qu’à l’écran et aux phares.'],
   ecoplus:['Eco+','Aide seulement au-delà d’un seuil d’effort réglable.'],
   eco:['Eco','Aide légère pour économiser la batterie.'],
   tour:['Tour','Aide régulière pour les longues sorties.'],
@@ -126,7 +127,18 @@ export function drivesBySystem(kind){
 export const driveOf=bike=>bike.system!=='bosch'?null
   :bike.kind==='e45' && bike.drive==='cargo'?DRIVES.cargospeed
   :Object.hasOwn(DRIVES,bike.drive)?DRIVES[bike.drive]:DRIVES.unknown
-export const modesOf=bike=>driveOf(bike)?.modes??OTHER
+// Every mode Bosch names, for a motor that is not known or a bike that has more than its motor usually offers.
+// From the lightest help to the strongest, as on the handlebar.
+const EVERY={off:0,ecoplus:.3,eco:.6,tour:1.4,tourplus:2,auto:2.4,sport:2.4,emtb:2.4,emtbplus:2.9,sprint:2.8,limit:1.2,turbo:3.4,race:4,cargo:4}
+export function modesOf(bike) {
+  const drive=driveOf(bike),own=drive?.modes??OTHER,wide=drive&&(drive===DRIVES.unknown||bike.allModes===true)
+  return Object.fromEntries(Object.keys(EVERY)
+    .filter(mode=>mode==='off'||Object.hasOwn(own,mode)||wide&&(mode!=='limit'||bike.kind==='e45'))
+    .map(mode=>[mode,own[mode]??EVERY[mode]]))
+}
+export const modeChoices=bike=>Object.keys(modesOf(bike)).map(mode=>[mode,modeName(mode)])
+// Whether the list may be widened by hand: not when it already holds everything.
+export const canWiden=bike=>{const drive=driveOf(bike);return Boolean(drive)&&drive!==DRIVES.unknown}
 export function support(bike){
   const modes=modesOf(bike)
   return Object.hasOwn(modes,bike.mode)?modes[bike.mode]:modes.tour

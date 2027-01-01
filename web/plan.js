@@ -1,9 +1,9 @@
 // The ride: where from, how far, and everything worth knowing before leaving.
-import {$,make,named,fill,icon,segments,head,iconButton,deeds,fold,quick,askText,toast,km,metres,duration,clock,day,num,download,fileName} from './dom.js';
-import {state,read,write,put} from './store.js';
+import {$,make,named,fill,icon,segments,toggle,head,iconButton,deeds,fold,quick,askText,toast,km,metres,duration,clock,day,num,download,fileName} from './dom.js';
+import {state,read,write,put,cleanBike} from './store.js';
 import {findPlaces,nameOf,planRoute,planLoops,byEffort,forecast,stationsNear,closuresNear,officialAt,inSwitzerland,Trouble} from './services.js';
 import {ride,battery,timesOf,windOn} from './energy.js';
-import {modesOf,modeName,modeText} from './systems.js';
+import {modesOf,modeChoices,canWiden,modeName,modeText} from './systems.js';
 import {clothing,difficulty,relief,rules,comfort,bestStarts} from './advice.js';
 import {place,find} from './place.js';
 import {toGpx,haversine,bearing,pointAt} from './route.js';
@@ -176,7 +176,7 @@ export function createPlan({map,sheet,onFollow,goTo,onWelcome,onUnblock}){
           state.bikes.length>1?make('ul','rows answers flat',state.bikes.map(one=>make('li',null,make('button',{type:'button',class:'row','aria-pressed':String(one===bike),onclick(){state.chosen=one.id;state.save();}},make('strong',null,named(one.name)),icon('check'))))):make('p',null,make('strong',null,named(bike.name))),
           guess&&make('p','note','Réglé sur un vélo électrique courant. Indiquez le vôtre pour un calcul juste.'),
           bike.battery&&[make('div','wanted',make('h3',null,'Batterie au départ'),full),make('input',{type:'range',min:10,max:100,step:5,value:plan.charge,'aria-label':'Batterie au départ',oninput(){plan.charge=Number(this.value);full.textContent=this.value+' %';this.closest('details').querySelector('summary small').textContent=`${modeName(bike.mode)}, ${plan.charge} %`;}}),
-            make('h3',null,'Mode d’assistance'),segments('Mode d’assistance',Object.keys(modesOf(bike)).map(mode=>[mode,modeName(mode)]),bike.mode,mode=>{bike.mode=mode;state.save();}),make('p','note',modeText(bike.mode))],
+            make('h3',null,'Mode d’assistance'),segments('Mode d’assistance',modeChoices(bike),bike.mode,mode=>{bike.mode=mode;state.save();}),make('p','note',modeText(bike.mode)),widen(bike)],
           make('button',{type:'button',class:'quiet small',onclick:()=>goTo('bikes',bike.id)},icon('edit'),'Modifier ce vélo'))),
       make('p','note beta-line',make('span','tag','Bêta'),'BikeView est en test. Vérifiez sur place.'),
     );
@@ -251,7 +251,7 @@ export function createPlan({map,sheet,onFollow,goTo,onWelcome,onUnblock}){
     const words={ok:['check','La batterie devrait suffire'],tight:['warn','Juste : la batterie pourrait finir presque vide'],no:['warn','La batterie risque de ne pas suffire']}[verdict];
     if(verdict==='ok'&&!known)words.splice(0,2,...waiting?['time','Calcul avec la météo…']:['warn','La batterie devrait suffire, météo inconnue']);
     const look=verdict==='ok'&&!known?'tight':verdict;
-    const better=verdict==='ok'?null:Object.entries(modesOf(bike)).filter(([,share])=>share<modesOf(bike)[bike.mode]).sort((a,b)=>b[1]-a[1]).map(([mode])=>mode).find(mode=>battery(route,{...bike,mode},state.rider,{hours:plan.sky?info.weather?.hours??[]:[],start:plan.start,charge:plan.charge/100}).verdict==='ok');
+    const better=verdict==='ok'?null:Object.entries(modesOf(bike)).filter(([mode,share])=>mode!=='off'&&share<modesOf(bike)[bike.mode]).sort((a,b)=>b[1]-a[1]).map(([mode])=>mode).find(mode=>battery(route,{...bike,mode},state.rider,{hours:plan.sky?info.weather?.hours??[]:[],start:plan.start,charge:plan.charge/100}).verdict==='ok');
     const low=bound(left.low),high=bound(left.high),gauge=make('div',{class:`gauge ${look}`,role:'img','aria-label':`Batterie restante entre ${low} et ${high} %`},make('i'),make('i'));
     gauge.children[0].style.width=low+'%';gauge.children[1].style.width=high+'%';
     const station=emptyAt!==null&&info.stations?info.stations.findLast(({dist})=>dist<=emptyAt):null;
@@ -264,9 +264,17 @@ export function createPlan({map,sheet,onFollow,goTo,onWelcome,onUnblock}){
       make('div','modes sky',make('h3',null,'Calcul de l’autonomie'),segments('Calcul de l’autonomie',[['on','Avec la météo','cloud'],['off','Sans météo','bike']],plan.sky?'on':'off',value=>{plan.sky=value==='on';remember();again();view.querySelector('.sky .segments [aria-pressed=true]')?.focus({preventScroll:true});}),
         make('p','note',plan.sky?'Compte le vent et la température prévus à chaque moment du trajet, avec votre vélo, votre poids et la route.':'Compte votre vélo, votre poids et la route, à 15 °C et sans vent. Par temps froid ou avec du vent de face, la batterie durera moins.')),
       make('div','modes',make('div','wanted',make('h3',null,'Batterie au départ'),charge),make('input',{type:'range',min:10,max:100,step:5,value:plan.charge,'aria-label':'Batterie au départ',oninput(){dragging=true;plan.charge=Number(this.value);charge.textContent=this.value+' %';},onchange(){dragging=false;again();},onpointercancel(){dragging=false;},onblur(){dragging=false;}})),
-      make('div','modes assist',make('h3',null,'Mode d’assistance'),segments('Mode d’assistance',Object.keys(modesOf(bike)).map(mode=>[mode,modeName(mode)]),bike.mode,tryMode),make('p','note',modeText(bike.mode))),
+      make('div','modes assist',make('h3',null,'Mode d’assistance'),segments('Mode d’assistance',modeChoices(bike),bike.mode,tryMode),make('p','note',modeText(bike.mode)),widen(bike)),
       make('p','note','C’est une estimation. Gardez de la marge, surtout par grand froid ou avec du vent.'));
   }
+  // A bike may have a mode that its motor does not usually offer.
+  const widen=bike=>canWiden(bike)?make('div','rows flat',toggle('Tous les modes Bosch',bike.allModes===true,on=>{
+    const top=$('scroller').scrollTop,before=bike.mode;Object.assign(bike,cleanBike({...bike,allModes:on}));if(!on)delete bike.allModes;calm=true;const kept=state.save();calm=false;
+    if(!kept)toast('L’appareil refuse d’enregistrer ce choix.');
+    if(latest&&view.querySelector('.assist'))again();else draw();
+    if(before!==bike.mode)toast(say('Mode {0} choisi.',modeName(bike.mode)));
+    $('scroller').scrollTop=top;
+  },'Un mode de votre vélo manque ? Affichez-les tous.')):bike.system==='bosch'&&bike.battery?make('p','note','Choisissez votre moteur pour ne voir que ses modes.'):null;
   // Another mode changes the time and the battery only: what was read online stays.
   function tryMode(mode){
     const bike=state.bike;if(!bike||mode===bike.mode)return;
