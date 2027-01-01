@@ -4,20 +4,12 @@ import {swap} from './motion.js';
 import {say} from './lang.js';
 import {WEIGHTS} from './welcome.js';
 import {state,cleanBike,get,put,remove} from './store.js';
-import {createProfile,ME,KIND,TYPE} from './profile.js';
+import {createProfile,KIND,TYPE} from './profile.js';
+import {ME,shrink} from './portrait.js';
 import {reach} from './energy.js';
 import {BATTERIES,driveOf,drivesBySystem,modesOf,modeName,modeText} from './systems.js';
 
 const MOTOR={mid:'Pédalier',rear:'Roue arrière',front:'Roue avant'};
-
-// A photo is drawn again at a modest size: lighter, and without the place where it was taken.
-async function shrink(file){
-  if(!file.type.startsWith('image/')||file.size>4e7)throw Error('Not a photo');
-  const picture=await createImageBitmap(file,{imageOrientation:'from-image'}),scale=Math.min(1,1280/Math.max(picture.width,picture.height));
-  const canvas=make('canvas',{width:Math.round(picture.width*scale),height:Math.round(picture.height*scale)});
-  canvas.getContext('2d').drawImage(picture,0,0,canvas.width,canvas.height);picture.close();
-  return new Promise((done,fail)=>canvas.toBlob(blob=>blob?done(blob):fail(Error('No picture')),'image/jpeg',.82));
-}
 
 export function createBikes({onAdd,onRides}){
   const view=$('view-bikes');let edited=null,urls=[];
@@ -45,7 +37,7 @@ export function createBikes({onAdd,onRides}){
     return [actions,input];
   }
   const open=(id,side=1)=>swap(view,()=>{edited=id;draw();},{side});
-  const profile=createProfile({view,photo,chooser:id=>chooser(id,draw),open,keep,add,onRides});
+  const profile=createProfile({view,photo,open,keep,add,onRides});
   function edit(bike){
     clear();
     const change=(values,again=false)=>{
@@ -94,5 +86,7 @@ export function createBikes({onAdd,onRides}){
     photo(bike.id,spot);
   }
   function draw(){const bike=state.bikes.find(({id})=>id===edited);clear();edited===ME?profile.edit():bike?edit(bike):profile.home();}
+  // The picture or the name was chosen in another window of the app.
+  addEventListener('mechange',()=>{if(edited===null)draw();});
   return {draw,taken(){if(edited===null)draw();},show(id){if(!$('view-bikes').hidden)swap(view,()=>{edited=id;draw();});},home(id=null){edited=id;draw();}};
 }

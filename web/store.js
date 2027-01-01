@@ -122,7 +122,8 @@ export const cleanRider=rider=>({weight:between(rider?.weight,30,200,70),level:M
 
 // Who the rider is, in their own words. Empty unless they want it.
 const line=(value,limit)=>typeof value==='string'?value.replace(/\s+/g,' ').trim().slice(0,limit):'';
-export const cleanMe=me=>({name:line(me?.name,30),bio:line(me?.bio,160)});
+// A drawing by its name, or 'photo'. Absent when nothing was ever chosen: such a phone takes nothing from another.
+export const cleanMe=me=>({name:line(me?.name,30),bio:line(me?.bio,160),.../^(photo|(cat|bike)-[a-z]{2,12})$/.test(typeof me?.face==='string'?me.face:'')&&{face:me.face}});
 
 // The workouts that were done. Read again each time: another window may have added one.
 export const workouts=()=>cleanDone(read('done',[]));

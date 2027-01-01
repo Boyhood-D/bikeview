@@ -1,6 +1,6 @@
 // Settings: one short list, and a page for each subject.
 import {$,make,icon,segments,toggle,opener,head,iconButton,toast,ask,download} from './dom.js';
-import {state,read,write,erase,all,add,cleanBike,cleanMe,cleanRider,cleanRide,cleanLog,workouts,keepWorkouts} from './store.js';
+import {state,get,read,write,erase,all,add,cleanBike,cleanMe,cleanRider,cleanRide,cleanLog,workouts,keepWorkouts} from './store.js';
 import {cleanDone} from './training.js';
 import {bicycle} from './art.js';
 import {swap,soften} from './motion.js';
@@ -10,7 +10,7 @@ import {groundName} from './layers.js';
 import {openAccount,accountState} from './account.js';
 import {cloud,signOut} from './cloud.js';
 
-export const VERSION='0.9.2';
+export const VERSION='0.10.0';
 const SOURCES=[['swisstopo, geo.admin.ch','Carte, frontière, recherche de lieux, gares','https://www.geo.admin.ch/fr/conditions-utilisation-geoservices'],['SuisseMobile et OFROU','Itinéraires officiels et fermetures','https://schweizmobil.ch/fr/la-suisse-a-velo'],['Valhalla','Calcul des itinéraires, serveur de FOSSGIS, code libre (MIT)','https://github.com/valhalla/valhalla'],['BRouter','Itinéraires de secours, code libre (MIT)','https://github.com/abrensch/brouter'],['OpenStreetMap','Routes et chemins, licence ODbL','https://www.openstreetmap.org/copyright'],['Corriger la carte','Signaler une route fausse à OpenStreetMap','https://www.openstreetmap.org/fixthemap'],['Open-Meteo','Prévisions, licence CC BY 4.0','https://open-meteo.com/'],['Bosch eBike Systems','Moteurs, batteries et niveaux d’aide','https://www.bosch-ebike.com/en/products/riding-modes/bes2'],['Firebase','Comptes et sauvegarde, service de Google','https://firebase.google.com/support/privacy'],['MapLibre GL JS','Affichage de la carte, licence BSD','https://maplibre.org/'],['Overpass','Police de l’app, licence OFL','https://github.com/RedHatOfficial/Overpass'],['Phosphor Icons','Pictogrammes, licence MIT','https://github.com/phosphor-icons/core'],['BPA','Règles et sécurité','https://www.bfu.ch/fr/conseils/faire-du-velo']];
 
 const TONGUES={fr:'Français',de:'Deutsch',it:'Italiano',en:'English'};
@@ -38,7 +38,7 @@ export function createSettings({onErase,onLayers,onTour,onLanguage,onUnblock,onE
       if(untouched&&room.length)state.bikes=[];
       state.bikes.push(...room);if(fresh&&copy.rider)state.rider=cleanRider(copy.rider);
       if(copy.done&&!keepWorkouts([...workouts(),...cleanDone(copy.done)]))throw Error('Storage refused');
-      const me=cleanMe(copy.me);state.me={name:state.me.name||me.name,bio:state.me.bio||me.bio};
+      const me=cleanMe(copy.me);state.me={name:state.me.name||me.name,bio:state.me.bio||me.bio,face:state.me.face||(await get('photos','me').catch(()=>null)?undefined:me.face)};
       if(![state.save(),state.keepMe()].every(Boolean))throw Error('Storage refused');
       const lost=sent-rides.length-log.length,left=extra.length-room.length;
       toast([`Copie restaurée. Balades ajoutées : ${added}. Vélos ajoutés : ${room.length}.`,known&&`Déjà présentes et gardées telles quelles : ${known}.`,lost&&`Ignorées, car illisibles, en double ou en trop : ${lost}.`,left&&`Vélos en trop, 20 au maximum : ${left}.`].filter(Boolean).join(' '));

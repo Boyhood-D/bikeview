@@ -1,6 +1,7 @@
 // Small helpers to build the page without any HTML text.
 import {GLYPHS} from './icons.js';
 import {say,language,locale} from './lang.js';
+import {stretch} from './motion.js';
 export const $=id=>document.getElementById(id);
 
 const SPOKEN=new Set(['aria-label','title','placeholder','label']);
@@ -60,10 +61,10 @@ export function segments(label,options,value,choose){
   row.style.setProperty('--columns',columns);row.style.setProperty('--rows',rows);
   const put=at=>{slider.hidden=at<0;slider.style.setProperty('--x',at%columns);slider.style.setProperty('--y',Math.floor(at/columns));};
   const draw=chosen=>{const at=options.findIndex(([key])=>String(key)===String(chosen));buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===at)));put(at);return at;};
-  buttons.push(...options.map(([key,text,mark])=>make('button',{type:'button','data-value':key,onclick(){if(this.getAttribute('aria-pressed')==='true')return;marks.set(label,{at:buttons.findIndex(one=>one.getAttribute('aria-pressed')==='true'),time:Date.now()});draw(key);choose(key);}},mark&&icon(mark),text)));
+  buttons.push(...options.map(([key,text,mark])=>make('button',{type:'button','data-value':key,onclick(){if(this.getAttribute('aria-pressed')==='true')return;marks.set(label,{at:buttons.findIndex(one=>one.getAttribute('aria-pressed')==='true'),time:Date.now()});draw(key);stretch(slider);choose(key);}},mark&&icon(mark),text)));
   row.append(...buttons);
   const at=draw(value),last=marks.get(label);
-  if(last&&last.at!==at&&last.at>=0&&last.at<options.length&&Date.now()-last.time<250){put(last.at);requestAnimationFrame(()=>requestAnimationFrame(()=>put(at)));}
+  if(last&&last.at!==at&&last.at>=0&&last.at<options.length&&Date.now()-last.time<250){put(last.at);requestAnimationFrame(()=>requestAnimationFrame(()=>{put(at);stretch(slider);}));}
   return row;
 }
 // A setting that is on or off, and a row that opens a page.

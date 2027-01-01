@@ -1,7 +1,8 @@
 // The windows of the optional account: create it, sign in, confirm the address, a new password, leave or delete.
-import {get} from './store.js';
+import {get,state,cleanMe} from './store.js';
 import {make,fill,icon,iconButton,segments,field,opener,toast,ask,steady} from './dom.js';
-import {file} from './motion.js';
+import {file,burst} from './motion.js';
+import {gallery} from './portrait.js';
 import {say,locale} from './lang.js';
 import {cloud,SHORTEST,signUp,signIn,again,confirmed,forgotten,sync,signOut,close as closeAccount} from './cloud.js';
 
@@ -25,10 +26,10 @@ const WHAT=['Profil, vélos et photos','Balades enregistrées et sorties','Régl
 
 let page='up',email='',done=null,waitUntil=0;
 const box=globalThis.document?.getElementById('account');
-const ORDER=['up','in','forgot','sent','check'];
+const ORDER=['up','in','forgot','sent','me','check'];
 function go(next){const side=ORDER.indexOf(next)<ORDER.indexOf(page)?-1:1;page=next;draw();file((box.querySelector('form')??box).children,side,{far:22});}
 function shut(){if(box.open)box.close();}
-box?.addEventListener('close',()=>{const after=done;done=null;box.replaceChildren();after?.();});
+box?.addEventListener('close',()=>{const after=done;done=null;box.replaceChildren();if(page==='me'||page==='check')dispatchEvent(new Event('mechange'));after?.();});
 
 // One form: its button waits for the answer, and what went wrong is said under the fields.
 function form(title,parts,label,send,{back,danger}={}){
@@ -65,8 +66,16 @@ async function enter(send){
 const PAGES={
   up:()=>form('Votre compte BikeView',[which(),make('p','note','Gratuit et facultatif. Vos balades, vos vélos et votre profil vous suivent, même si vous changez de téléphone.'),mail(),secret(true,'10 caractères au minimum'),truth()],'Créer mon compte',async form=>{
     checkMail();if(password(form).length<SHORTEST)refuse('Choisissez un mot de passe de 10 caractères au minimum.');
-    const value=password(form);if(!await enter(how=>signUp(email,value,how)))return;waitUntil=cloud.mailed?Date.now()+60000:0;go('check');
+    const value=password(form);if(!await enter(how=>signUp(email,value,how)))return;waitUntil=cloud.mailed?Date.now()+60000:0;go('me');
   }),
+  // While the e-mail travels: a picture and a name, if they want.
+  me(){
+    let told=false;
+    const next=()=>{if(cloud.account?.verified){toast('Adresse confirmée. La sauvegarde commence.');shut();}else{go('check');if(state.me.name||state.me.face)burst(box);}};
+    return [top('Votre profil'),make('p','note',cloud.mailed?'L’e-mail de confirmation est parti. En attendant, choisissez une image et un prénom.':'Choisissez une image et un prénom. Tout est facultatif.'),gallery(),
+      field('Prénom ou surnom',make('input',{type:'text',maxlength:30,value:state.me.name,autocomplete:'given-name',oninput(){state.me={...state.me,name:this.value};if(!state.keepMe()&&!told){told=true;toast('L’appareil refuse d’enregistrer. La navigation privée peut en être la cause.');}},onchange(){state.me=cleanMe(state.me);this.value=state.me.name;}})),
+      make('div','foot-actions',make('button',{type:'button',class:'main-action',onclick:next},'Continuer'),make('button',{type:'button',class:'link',onclick:next},'Plus tard'))];
+  },
   in:()=>form('Votre compte BikeView',[which(),mail(),secret(false),make('button',{type:'button',class:'link',onclick:()=>go('forgot')},'Mot de passe oublié ?')],'Me connecter',async form=>{
     checkMail();const value=password(form);if(!value)refuse('Adresse ou mot de passe incorrect.');
     if(!await enter(how=>signIn(email,value,how)))return;
@@ -111,7 +120,7 @@ async function leave(){
   location.reload();
 }
 function draw(){
-  if(!cloud.account&&['home','check','leave','erase','delete'].includes(page))page='up';
+  if(!cloud.account&&['home','me','check','leave','erase','delete'].includes(page))page='up';
   const again=box.contains(document.activeElement);fill(box,PAGES[page]());box.dataset.page=page;box.scrollTop=0;if(again||box.open){box.tabIndex=-1;box.focus({preventScroll:true});}
 }
 // Opens where it makes sense: the state of the account, the address to confirm, or the two ways in.

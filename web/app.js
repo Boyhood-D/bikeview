@@ -14,7 +14,7 @@ import {createLayers} from './layers.js';
 import {legend,relegend} from './legend.js';
 import {place,find,opening} from './place.js';
 import {unblock,emergency} from './help.js';
-import {swap,unasked} from './motion.js';
+import {swap,unasked,stretch} from './motion.js';
 import {say,language,setLanguage} from './lang.js';
 import {begin} from './cloud.js';
 
@@ -42,7 +42,7 @@ function goTo(next,id){
   };
   tab=next;
   for(const button of tabs.querySelectorAll('button'))button.dataset.tab===next?button.setAttribute('aria-current','page'):button.removeAttribute('aria-current');
-  tabs.style.setProperty('--at',ORDER.indexOf(next));
+  tabs.style.setProperty('--at',ORDER.indexOf(next));if(!same)stretch(tabs.querySelector('.slider'));
   if(same)change();else swap(to,change,{side,from});
   $('scroller').scrollTop=0;if(sheet.stop()==='peek')sheet.set('half');
 }

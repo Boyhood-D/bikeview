@@ -34,6 +34,8 @@ test('the profile is short, on one line, and empty when nothing is known',()=>{
   for(const bad of [null,undefined,5,{},{name:{},bio:[1]}])assert.deepEqual(cleanMe(bad),{name:'',bio:''});
   const me=cleanMe({name:'  Lina\n B ',bio:'x'.repeat(400),extra:1});
   assert.equal(me.name,'Lina B');assert.equal(me.bio.length,160);assert.deepEqual(Object.keys(me),['name','bio']);
+  assert.equal(cleanMe({face:'cat-ginger'}).face,'cat-ginger');
+  for(const face of ['','cat','dog-1','cat-<b>',{},5])assert.ok(!('face' in cleanMe({face})));
 });
 test('strange values never stop the app, and an arrow always agrees with its sentence',()=>{
   const odd={toString:null,valueOf:null};

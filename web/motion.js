@@ -26,6 +26,11 @@ export function swap(view,change,{side=1,from=view}={}){
 export function file(parts,side=1,{far=34,wait=28}={}){
   if(calm()||document.hidden)return;
   [...parts].forEach((part,i)=>part.animate([{opacity:0,transform:side?`translateX(${side*far}px)`:'translateY(18px)'},{opacity:1,transform:'none'}],{duration:360,delay:50+wait*Math.min(i,9),easing:OUT,fill:'backwards'}));
+  lines(parts);
+}
+// The lines of a list follow one another.
+function lines(parts){
+  let i=0;for(const part of parts)for(const row of part.matches('.rows,.folds')?part.children:part.querySelectorAll('.rows>li')){if(i>11)return;row.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{duration:340,delay:90+32*i++,easing:OUT,fill:'backwards'});}
 }
 // What was on screen leaves on its own, above the page that takes its place.
 export function depart(part,holder,side=1,box=part?.getBoundingClientRect()){
@@ -49,7 +54,7 @@ export function turnTo(view,side=1){
   if(calm()||document.hidden)return;
   const parts=[...view.children],from=parts.findLastIndex(part=>part.matches('.segments'));
   parts.slice(from+1).forEach(part=>part.animate([{opacity:0,transform:`translateX(${side*26}px)`},{opacity:1,transform:'none'}],{duration:320,easing:OUT}));
-  enliven(view);
+  lines(parts.slice(from+1));enliven(view);
 }
 export function enliven(view){
   if(calm()||document.hidden)return;
@@ -86,3 +91,12 @@ export function burst(holder){
 export function soften(change){if(calm()||!document.startViewTransition)change();else document.startViewTransition(change);}
 // What is shown in one place gives way to the next thing, softly.
 export function swapIn(holder,next,quiet=false){holder.replaceChildren(next);if(!calm()&&!document.hidden)next.animate([{opacity:0,transform:quiet?'none':'scale(.94)'},{opacity:1,transform:'none'}],{duration:320,easing:OUT});}
+// A picture that was chosen grows from the middle, with a ring that spreads behind it.
+export function ripple(holder,picture){
+  if(calm()||document.hidden)return;
+  picture.animate([{transform:'scale(.5) rotate(-14deg)',opacity:0},{transform:'scale(1.09) rotate(3deg)',opacity:1,offset:.55},{transform:'none'}],{duration:520,easing:OUT});
+  const ring=document.createElement('i');ring.className='ring';holder.prepend(ring);const done=()=>ring.remove();
+  ring.animate([{transform:'scale(.8)',opacity:.7},{transform:'scale(1.55)',opacity:0}],{duration:700,easing:OUT}).finished.then(done,done);
+}
+// A mark that slides to another choice stretches on the way, like a drop.
+export const stretch=mark=>{if(mark&&!calm()&&!document.hidden)mark.animate([{scale:'1 1'},{scale:'1.14 .86',offset:.35},{scale:'1 1'}],{duration:420,easing:OUT});};

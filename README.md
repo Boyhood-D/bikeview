@@ -32,6 +32,7 @@
 | E-bikes at 25 or 45 km/h, or no motor | Save a ride, import or export a GPX track |
 | 48 Bosch drive versions, with their modes and batteries | A week to follow: minutes of endurance and days of strength |
 | A range that learns from the battery you really used | 20 guided workouts, each movement shown by the cat |
+| A profile with a photo of yours or one of 24 cats and bicycles | Light or dark, calm or lively: animations follow your device |
 
 **Optional account.** Sign up with an email address and your profile, bikes, photos, rides and settings are saved by themselves. Change phones, sign in, and everything is back. Delete the account and its copy whenever you want. See [what is kept and where](docs/PRIVACY.md#with-an-account).
 

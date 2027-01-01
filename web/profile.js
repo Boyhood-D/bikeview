@@ -2,12 +2,11 @@
 import {make,named,icon,segments,head,iconButton,field,km,metres,num} from './dom.js';
 import {state,all,cleanLog,cleanMe,cleanRider} from './store.js';
 import {say,locale} from './lang.js';
-import {cat} from './mascot.js';
 import {driveOf} from './systems.js';
 import {settle} from './motion.js';
 import {accountCard} from './account.js';
+import {ME,portrait,gallery} from './portrait.js';
 
-export const ME='me';
 export const KIND={muscle:'Musculaire',e25:'25 km/h',e45:'45 km/h'},TYPE={trekking:'Trekking',city:'Ville',road:'Route',gravel:'Gravel',mtb:'VTT',cargo:'Cargo'};
 const LEVELS=[[1,'Découverte'],[2,'Régulier'],[3,'Sportif'],[4,'Confirmé']];
 const LEVEL_TEXT=['Je roule de temps en temps, à mon rythme.','Je roule souvent, une à deux heures sans souci.','Je m’entraîne et les montées ne me font pas peur.','Longues distances et cols, toute l’année.'];
@@ -18,9 +17,8 @@ export function totals(log){
   return {count:log.length,distance:log.reduce((sum,one)=>sum+one.distance,0),ascent:log.reduce((sum,one)=>sum+one.ascent,0),longest:log.reduce((most,one)=>Math.max(most,one.distance),0),since:log.reduce((first,one)=>Math.min(first,one.date),Infinity)};
 }
 
-export function createProfile({view,photo,chooser,open,keep,add,onRides}){
+export function createProfile({view,photo,open,keep,add,onRides}){
   let log=null,turn=0,refused=false;
-  const face=()=>{const holder=make('span','face',cat());queueMicrotask(()=>photo(ME,holder.firstChild));return holder;};
   function numbers(){
     if(refused&&!log)return [make('h3',null,'Mes chiffres'),make('p','note','L’appareil refuse l’accès aux balades enregistrées. La navigation privée peut en être la cause.')];
     if(log&&!log.length)return [make('h3',null,'Mes chiffres'),make('p','note','Terminez une balade : vos kilomètres et votre montée s’ajouteront ici.')];
@@ -44,9 +42,9 @@ export function createProfile({view,photo,chooser,open,keep,add,onRides}){
   async function home(){
     const mine=++turn,{me,rider}=state,stats=make('div','card',numbers()),last=make('div','section',recent());gone.clear();last.hidden=!log?.length;
     view.replaceChildren(head('Profil',iconButton('edit','Modifier mon profil',()=>open(ME))),
-      make('div','card about',face(),make('div',null,make('h3',null,me.name?typed(me.name):'Mon profil'),make('span','tag',LEVELS[rider.level-1][1])),
+      make('div','card about',make('button',{type:'button',class:'me-face','aria-label':'Image de profil',onclick:()=>open(ME)},portrait(),make('span','badge',icon('edit'))),make('div',null,make('h3',null,me.name?typed(me.name):'Mon profil'),make('span','tag',LEVELS[rider.level-1][1])),
         me.bio?make('p','bio',typed(me.bio)):null,
-        me.name||me.bio?null:make('button',{type:'button',class:'quiet small',onclick:()=>open(ME)},'Ajouter mon prénom et une photo')),
+        me.name||me.bio?null:make('button',{type:'button',class:'quiet small',onclick:()=>open(ME)},'Ajouter mon prénom et une image')),
       accountCard(),stats,make('div','section',make('h3',null,'Mes vélos'),bikes()),last);
     distances();
     let fresh=log;try{fresh=(await all('log')).map(cleanLog).filter(Boolean).sort((a,b)=>b.date-a.date);refused=false;}catch{refused=true;}
@@ -60,9 +58,8 @@ export function createProfile({view,photo,chooser,open,keep,add,onRides}){
     // Kept at each letter: leaving the page with the keyboard open loses nothing.
     const write=(name,limit)=>({maxlength:limit,value:me[name],autocomplete:'off',oninput(){state.me={...state.me,[name]:this.value};count();},onchange(){state.me=cleanMe(state.me);this.value=state.me[name];count();}});
     const bio=make('textarea',{rows:3,...write('bio',160)}),count=()=>{keep(state.keepMe());left.textContent=`${bio.value.length} / 160`;};left.textContent=`${bio.value.length} / 160`;
-    const portrait=make('div','portrait',face(),...chooser(ME));
     view.replaceChildren(head('Modifier mon profil',iconButton('back','Retour au profil',()=>open(null,-1))),
-      portrait,
+      gallery(),
       field('Prénom ou surnom',make('input',{type:'text',...write('name',30),autocomplete:'given-name'})),
       make('label','field',make('span',null,'Quelques mots sur vous'),bio,left),
       make('p','note','Tout est facultatif. Rien n’est partagé ni publié.'),

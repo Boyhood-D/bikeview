@@ -13,7 +13,7 @@ BikeView has no advertising or audience analytics, and an account is optional. W
 
 The account is optional. It exists so that you find your records again when you change phones or clear the app. Only what has been sent can come back: the profile shows **Tout est sauvegardé** when nothing is waiting. Large photos are made smaller first.
 
-- **What is kept:** your profile, weight and level, bikes, photos, saved rides, ride log, finished workouts, road preferences and settings. Recent places, the ride under way and your live position are not copied. A saved ride can show where you live or work.
+- **What is kept:** your profile with its picture, weight and level, bikes, photos, saved rides, ride log, finished workouts, road preferences and settings. Recent places, the ride under way and your live position are not copied. A saved ride can show where you live or work.
 - **Where:** Cloud Firestore, a service of Google Firebase, in the Zurich region (`europe-west6`). Your email address and password are handled by Firebase Authentication, which may process them outside Switzerland. BikeView never stores the password and cannot read it. See [Firebase’s privacy page](https://firebase.google.com/support/privacy).
 - **When:** saving starts once you have confirmed your address through the link sent by email. Until then everything stays on the device.
 - **Who can read it:** only your account, through the app. The person who runs BikeView administers the Firebase project and could technically read the records, rides and photos included. Data is encrypted in transit and on Google’s servers, but not end to end.

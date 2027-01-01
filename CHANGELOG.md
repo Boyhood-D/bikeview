@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.0 bêta · 2027-01-01
+
+Rounder, livelier, and a profile that looks like you.
+
+- **24 pictures for your profile**: twelve cats and twelve bicycles, each with its own colours. Your own photo still works, and you can go from one to the other.
+- **A profile as soon as you sign up**: while the confirmation e-mail travels, choose a picture and a name. Everything can be skipped.
+- **The soft pills are back**: round buttons and lists without outlines, and the floating bar with its yellow mark.
+- **More movement**: buttons spring back, marks stretch as they slide, lists come in line by line, cats blink and wheels turn. All of it stops when animations are reduced.
+
 ## 0.9.2 bêta · 2027-01-01
 
 Choosing a loop is simpler.
