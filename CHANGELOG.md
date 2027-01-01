@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1 bêta · 2027-01-01
+
+- On a phone, what you write stays in view above the keyboard, with the places found right under it. This also holds for the details of your bike and for renaming a ride.
+
 ## 0.3.0 bêta · 2027-01-01
 
 - Start from your own position: BikeView asks for it when it opens, fills in the start and explains how to allow it again if it is blocked.

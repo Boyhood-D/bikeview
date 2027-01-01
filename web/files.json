@@ -1,6 +1,6 @@
 {
   "advice.js": "b9IDuoWUYKq+Ccz2TwAyguJnXLF6hV3YhV4z8wnkxms=",
-  "app.css": "iI9ZGzVRdYZze2NOPKbvqP089ZOBjAJlw5rMcMMG6sE=",
+  "app.css": "z3aDo/YN94H69RD4I6K0wmv9r0jrbuiftxowaXLxU14=",
   "app.js": "STBiFZ4kOaYq4XMhmklOKxkUbO7mZtRSOR9xn8Qmd9M=",
   "app.webmanifest": "atzNpykd1xYo4wZ7TQSK8Im/1TFMlfpcrKfzhETSvag=",
   "art.js": "uwYJwnXa/HI2jGosoeLAnsKzihEgQ2ohqonFeD+D2j0=",
@@ -30,8 +30,8 @@
   "rides.js": "gFVJ4Ubjs4Ke2b3uNzigy2KOHccfNIuHYuEhaA8Dwg4=",
   "route.js": "gktOb4Hkwz+FbNLf4c7t9e13YhvW36BRbpkTxf0Mz+s=",
   "services.js": "W92yhPJIECPFren6kTFn1UKe3MzzICsHNU/dzUgUXqU=",
-  "settings.js": "PyY2x0g6mYf8j+6Yu3oAIChB0bec6D8Nx22I4tB/47U=",
-  "sheet.js": "cF/jGI4mr6X2lQCcZSJEF0YWKOxnUM47hEI1+XL5OOI=",
+  "settings.js": "YICmZKEFOC8TCipLilsKojOAB8iwhIt9GFol0P6motI=",
+  "sheet.js": "cf+2zZvBP2NdjLYCDpjUQR6BProjNhaIQvIy8ystY9E=",
   "store.js": "ck6YY1LSewtmEID1zTVPHAIBG02Ev3C2X7hTDuYsb2k=",
   "systems.js": "zpcp9Qo3V8ZsWr/e0MLmX+psFKJtvznubUyEprVPrNw=",
   "theme.js": "KsJJSi4QMu990w6FcE3Z2EQF0dmEcp9S/w0ZxILiZIg=",
@@ -45,5 +45,5 @@
   "vendor/maplibre-gl.mjs": "+Z6zvoWNgoK7fQLHtVI+cztaHb0u2fzYDKBDnZ7isvU=",
   "welcome.js": "sjoDRNO6qvr/QLwRyKDCsZ7TrS9kyPDUiZ5FXxVKTRA=",
   "words.js": "WN08o6ju0NeYghbOJdOX1UxVCb37i4GCMRA4z8k/7JI=",
-  "sw.js": "4xtYg1EvkIwh4FUV3SeY29tilvbGRHgc06BGpL8Yzv4="
+  "sw.js": "hF92NX6xMe+3HcdsXOK1rXYZmKC5do2nOaPZ2NWypNU="
 }

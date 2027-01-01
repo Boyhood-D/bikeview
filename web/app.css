@@ -234,3 +234,9 @@ details[open]>div{animation:unfold .3s var(--out)}@keyframes unfold{from{opacity
 @media(min-width:760px),(max-height:500px){@keyframes enter{from{translate:-110% 0}}}
 :root[data-motion=reduced] :is(.welcome *,.intro *,.bicycle *,.mascot *,.dialog *){animation:none!important}
 .translating :is(.tabs,.panel){visibility:hidden}
+
+/* The phone's keyboard is open: only what is being written and its answers. */
+.scroller,.dialog,.welcome{transition-property:none}
+.app.typing.typing{--foot:20px}.app.typing :is(.tabs,.act){visibility:hidden}
+.app.typing .dialog{margin-top:calc(var(--pushed) + 12px);max-height:calc(100dvh - var(--covered) - 24px);overflow-y:auto}
+.app.typing .welcome{margin-top:var(--pushed);height:calc(100dvh - var(--covered))}

@@ -62,6 +62,31 @@ export function createSheet({onChange}){
   scroller.addEventListener('wheel',event=>{if(isSheet()&&stop!=='full'&&event.deltaY>0)set('full');},{passive:true});
   scroller.addEventListener('focusin',event=>{if(isSheet()&&stop!=='full'&&event.target.matches('input:not([type=range],[type=checkbox]),:focus-visible'))set('full');});
   const app=panel.parentElement;app.addEventListener('scroll',()=>{app.scrollTop=app.scrollLeft=0;});
+  // A phone's keyboard covers the page without resizing it, and may push the whole page up to show the field (from RailView).
+  // What is being written, and the places found under it, stay in the part that is still seen: the buttons at the bottom leave meanwhile.
+  const seen=visualViewport,WRITTEN='input:is([type=text],[type=number],[type=search]),textarea';
+  let covered=0,tall=innerHeight,wide=innerWidth;
+  function showField(){
+    const field=document.activeElement,area=field.closest('.scroller');
+    if(!area){field.scrollIntoView({block:'center'});return;}
+    const box=field.getBoundingClientRect(),view=area.getBoundingClientRect();
+    // A search goes to the top, to leave room for its answers.
+    if(field.closest('.places'))area.scrollTop+=box.top-view.top-8;
+    else if(box.top<view.top+30||box.bottom>view.bottom-12)area.scrollTop+=box.top-view.top-Math.max(30,(view.height-box.height)/2);
+  }
+  function fitKeyboard(focused){
+    if(!seen||seen.scale>1.02)return;
+    if(innerWidth!==wide){wide=innerWidth;tall=innerHeight;}tall=Math.max(tall,innerHeight);
+    const typing=tall-seen.height>120&&Boolean(document.activeElement?.matches(WRITTEN)),hidden=typing?Math.max(0,Math.round(innerHeight-seen.height)):0;
+    if(typing&&(scrollY||seen.offsetTop>.5))scrollTo(0,0);
+    const began=typing!==app.classList.contains('typing')||Math.abs(hidden-covered)>40;covered=hidden;
+    app.classList.toggle('typing',typing);app.style.setProperty('--covered',hidden+'px');app.style.setProperty('--pushed',(typing?Math.round(seen.offsetTop):0)+'px');
+    app.style.translate=typing&&seen.offsetTop>.5?`0 ${seen.offsetTop}px`:'';
+    scroller.style.marginBottom=hidden?Math.max(0,hidden-(isSheet()?0:14))+'px':'';
+    if(typing&&(began||focused)){if(isSheet()&&stop!=='full'&&scroller.contains(document.activeElement))set('full');showField();}
+  }
+  for(const type of ['resize','scroll'])seen?.addEventListener(type,()=>fitKeyboard(false));
+  for(const type of ['focusin','focusout'])app.addEventListener(type,()=>requestAnimationFrame(()=>fitKeyboard(type==='focusin')));
   addEventListener('resize',()=>set(stop,{instant:true}));
   return {set,stop:()=>isSheet()?stop:'side'};
 }
