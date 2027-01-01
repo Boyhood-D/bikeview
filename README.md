@@ -1,0 +1,54 @@
+<p align="center"><img src="web/icons/icon.svg" width="96" alt=""></p>
+<h1 align="center">BikeView Suisse</h1>
+<p align="center"><a href="#get-started">Get started</a> · <a href="docs/MODEL.md">Range model</a> · <a href="docs/PRIVACY.md">Privacy</a> · <a href="CHANGELOG.md">Release notes</a></p>
+
+## Overview
+
+**BikeView Suisse is a free, French-language ride planner for Switzerland.** Pick a starting point and see what a climb might cost you in time, effort and battery. It runs in a browser without an account.
+
+**[Open BikeView](https://boyhood-d.github.io/bikeview/)** · add it to your home screen to use it like an app.
+
+<p align="center"><img src="docs/images/ride.jpg" width="280" alt="A ride from Interlaken to Grindelwald with its slope, time and battery"> <img src="docs/images/follow.jpg" width="280" alt="The next three turns while following a ride"></p>
+
+## Highlights
+
+- **Balade** — Plan a loop or link stops. Compare elevation, surfaces and weather along the way. Look for nearby stations and reported closures.
+- **Mes balades** — Save a ride, import a GPX track or export one to take along.
+- **Progresser** — Log rides and try timed home workouts.
+- **Mon vélo** — Keep separate bikes, with or without a motor, up to 25 or 45 km/h. Pick your Bosch motor, battery and riding mode by name, or enter another make's figures.
+- **In your pocket** — Look at the route, put the phone away, take it out again. BikeView finds your place on the line and shows the next three turns.
+
+## Get started
+
+The app is online at [boyhood-d.github.io/bikeview](https://boyhood-d.github.io/bikeview/). To run it yourself, from the project directory with Node.js 22 or newer, run
+
+```sh
+node scripts/serve.mjs
+```
+
+Open [BikeView locally](http://127.0.0.1:4174/). Set `PORT` to choose another port. You can also use `npm start`. No install or build step is needed.
+
+On a browser that supports installation, use its install or home screen command. Service workers need HTTPS or a loopback address. Give the first online visit time to finish downloading the app, then close all BikeView tabs and reopen it.
+
+## How it works
+
+BRouter finds a route. BikeView combines the slope, rider and bike with the MeteoSwiss forecast for the place and time of each passage, including whether the wind comes from ahead, the side or behind. The reserve warning uses the higher consumption estimate. Recording actual battery use can refine later estimates. The [model notes](docs/MODEL.md) explain the assumptions in French.
+
+The app and saved rides can open offline while browser storage lasts. Maps, searches, new routes, forecasts and closure checks need a connection. Opening a saved ride online can trigger new lookups. Read [what gets sent](docs/PRIVACY.md) before choosing a private address.
+
+## Good to know
+
+- Keep a battery reserve and a way home. Wind, temperature, terrain and battery condition can change the result.
+- Routing can miss restrictions, particularly for fast e-bikes. Closure reports cover selected official routes. Follow signs and stop somewhere safe to read the screen.
+- A web app stops while the phone is locked. It gives no spoken turns from a pocket and finds your place again when you unlock. For spoken turns, keep the screen on in the settings. Exercise suggestions are general information.
+- Public services can be slow or unavailable. Back up rides before clearing browser data.
+
+## Development
+
+Run `node --test` or `npm test`. To redraw the PNG icons from `icon.svg`, run `node scripts/icons.mjs <path of Chrome>`. After changing anything in `web/`, run `npm run files` and test again. This refreshes the worker version and the SHA-256 list in `web/files.json`.
+
+Serve `web/` unchanged. The worker checks each file before installing a complete update. Existing tabs keep their version until closed. The Pages workflow validates the site before deploying from main when Pages is configured.
+
+## Credits and license
+
+Built by Boyhood in the same family as [RailView](https://github.com/Boyhood-D/railview). [MIT](LICENSE) for BikeView. MapLibre GL JS, swisstopo, SwitzerlandMobility, BRouter, © OpenStreetMap contributors and Open-Meteo have their own [licences and terms](docs/SOURCES.md).

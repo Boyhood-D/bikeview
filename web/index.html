@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; worker-src 'self'; img-src 'self' blob: data: https://vectortiles.geo.admin.ch https://wmts.geo.admin.ch; connect-src 'self' https://brouter.de/brouter https://api3.geo.admin.ch/rest/services/ https://vectortiles.geo.admin.ch https://vectortiles0.geo.admin.ch https://vectortiles1.geo.admin.ch https://vectortiles2.geo.admin.ch https://vectortiles3.geo.admin.ch https://vectortiles4.geo.admin.ch https://wmts.geo.admin.ch https://api.open-meteo.com/v1/forecast; manifest-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types bikeview maplibre-gl maplibre">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#dce8d8">
+<meta name="apple-mobile-web-app-title" content="BikeView">
+<title>BikeView : balades à vélo en Suisse</title>
+<meta name="description" content="Des balades à vélo dans toute la Suisse, selon votre vélo, votre batterie, votre niveau et la météo. Gratuit et sans compte.">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="app.webmanifest">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="app.css">
+<script src="theme.js"></script>
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main class="app">
+  <h1 class="sr">BikeView Suisse</h1>
+  <div id="map" class="map"></div>
+  <p id="status" class="status" role="status" hidden></p>
+  <div class="tools" role="group" aria-label="Commandes de la carte">
+    <div class="cluster">
+      <button id="open-settings" class="tool" aria-label="Réglages" title="Réglages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
+      <button id="locate" class="tool" aria-label="Aller à ma position" title="Aller à ma position"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4 4 11l7 2 2 7z"/></svg></button>
+      <button id="cycling" class="tool" aria-pressed="false" aria-label="Itinéraires de La Suisse à vélo" title="Itinéraires de La Suisse à vélo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-7M5 5h11l3.500 3.500L16 12H5z"/></svg></button>
+    </div>
+    <div class="cluster zoom">
+      <button id="zoom-in" class="tool" aria-label="Zoom avant"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button id="zoom-out" class="tool" aria-label="Zoom arrière"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+    </div>
+  </div>
+  <p class="credits">© swisstopo, © OpenStreetMap</p>
+  <div id="toast" class="toast"><span id="toast-text" role="status"></span><button id="toast-action" hidden></button></div>
+  <section id="follow" class="follow" aria-label="Suivi de la balade" hidden></section>
+  <aside id="panel" class="panel" aria-label="Balades, vélos et entraînement">
+    <button id="grip" class="grip" aria-label="Agrandir le panneau" aria-expanded="true"><i></i></button>
+    <div id="scroller" class="scroller">
+      <section id="view-plan" class="view"></section>
+      <section id="view-rides" class="view" hidden></section>
+      <section id="view-progress" class="view" hidden></section>
+      <section id="view-bikes" class="view" hidden></section>
+      <section id="view-settings" class="view" hidden></section>
+      <noscript>BikeView a besoin de JavaScript pour calculer les balades.</noscript>
+    </div>
+  </aside>
+  <nav class="tabs" aria-label="Pages">
+    <button data-tab="plan" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19a2 2 0 1 0 0-.1M18 5a2 2 0 1 0 0-.1M8 19h7a3.500 3.500 0 0 0 0-7H9a3.500 3.500 0 0 1 0-7h7"/></svg>Balade</button>
+    <button data-tab="rides"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v16l-5-4-5 4z"/></svg>Mes balades</button>
+    <button data-tab="progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18l6-9 4 5 3-4 5 8z"/></svg>Progresser</button>
+    <button data-tab="bikes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="16.500" r="3.700"/><circle cx="18" cy="16.500" r="3.700"/><path d="M6 16.500 9.500 9h5.800L18 16.500M9.500 9l3 7.500H6M12.500 16.500 15.300 9l-.9-2.500H17M8 6.500h3"/></svg>Mon vélo</button>
+  </nav>
+  <dialog id="ask" class="dialog" aria-labelledby="ask-title"><form method="dialog"><h2 id="ask-title"></h2><p id="ask-text"></p><div class="pair"><button class="quiet" value="no">Annuler</button><button id="ask-yes" class="main-action" value="yes"></button></div></form></dialog>
+  <dialog id="notice" class="dialog" aria-labelledby="notice-title"></dialog>
+  <dialog id="workout" class="dialog tall" aria-labelledby="workout-title"></dialog>
+</main>
+</body>
+</html>

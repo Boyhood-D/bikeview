@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+globalThis.localStorage={getItem:()=>null,setItem(){}};globalThis.dispatchEvent=()=>true;
+const {cleanRide,cleanLog,cleanBike}=await import('../web/store.js');
+const {fromGpx}=await import('../web/route.js');
+const points=[{lon:7,lat:47,ele:400,dist:0},{lon:7.01,lat:47,ele:500,dist:760}],ride=(route={},rest={})=>({id:'a',name:'Lac',date:1,route:{points,...route},...rest});
+
+test('a damaged ride is refused',()=>{
+  for(const bad of [null,{},ride({points:[null,null]}),ride({points:[points[1],points[0]]}),ride({points:[points[0],{...points[1],lat:12}]}),ride({},{id:5})])assert.equal(cleanRide(bad),null);
+});
+test('a restored ride only speaks the sentences of BikeView',()=>{
+  const turns=[{dist:700,icon:'left',text:'Tournez à gauche'},{dist:10,icon:'left',text:'Appelez ce numéro'},{dist:20,icon:'hack',text:'Faites demi-tour'},null,{dist:5,icon:'round',text:'Au rond-point, sortie 2'}];
+  const {route}=cleanRide(ride({turns,distance:1e9}));
+  assert.deepEqual(route.turns.map(({dist})=>dist),[5,700]);assert.equal(route.distance,760);
+});
+test('logs and bikes keep sane values',()=>{
+  assert.equal(cleanLog({id:'x',date:1,distance:-4,seconds:2}),null);
+  assert.equal(cleanLog({id:'x',date:1,distance:4,seconds:2,used:400}).used,100);
+  assert.equal(cleanBike({kind:'e25',battery:{wh:1e9},factor:50}).factor,1.6);
+});
+const pt=(tag,lat,ele)=>`<${tag} lat="${lat}" lon="7">${ele===undefined?'':`<ele>${ele}</ele>`}</${tag}>`;
+test('GPX: tracks before routes, separate tracks refused, heights told',()=>{
+  const track=`<trkseg>${pt('trkpt',47,400)}${pt('trkpt',47.001,410)}</trkseg>`;
+  assert.equal(fromGpx(`<rte>${pt('rtept',47,1)}${pt('rtept',47.5,1)}</rte><trk>${track}</trk>`).length,2);
+  assert.throws(()=>fromGpx(track+track.replaceAll('47','46.5')),/séparés/);
+  assert.equal(fromGpx(track).heights,true);
+  assert.equal(fromGpx(`<trkseg>${pt('trkpt',47)}${pt('trkpt',47.01)}</trkseg>`).heights,false);
+});

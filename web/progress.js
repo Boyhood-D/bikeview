@@ -1,0 +1,70 @@
+// Getting better: what was ridden, what to try next, and workouts at home.
+import {$,make,icon,segments,head,iconButton,km,metres,duration,num} from './dom.js';
+import {state,all,read,write} from './store.js';
+import {WORKOUTS,plan} from './training.js';
+import {cat} from './mascot.js';
+import {suggest} from './advice.js';
+
+const KIT={none:'Sans matériel',trainer:'Home-trainer',bands:'Élastiques'};
+const TIPS=[['Changez de vitesse avant la montée','Passez un rapport plus facile avant que ça monte. Les jambes et le moteur forcent moins.'],['Pédalez plus vite, moins fort','Visez 70 à 90 tours par minute. C’est plus doux pour les genoux et plus économe en batterie.'],['Mangez et buvez tôt','Buvez quelques gorgées toutes les 15 à 20 minutes, sans attendre la soif. Au-delà d’une heure et demie, prenez à manger.'],['Gardez du souffle','Si vous pouvez parler en phrases courtes, l’allure est bonne pour progresser.'],['Gonflez vos pneus','Une fois par mois, à la pression écrite sur le flanc. Des pneus mous coûtent de l’autonomie.'],['Regardez loin dans les virages','Freinez avant le virage, regardez la sortie, et le vélo suit.']];
+
+export function createProgress({onPlan}){
+  const view=$('view-progress'),dialog=$('workout');let days=Math.min(7,Math.max(1,Number(read('days',3))||3)),kit='all';
+  async function draw(){
+    let log=[];try{log=(await all('log')).sort((a,b)=>a.date-b.date);}catch{}
+    const level=state.rider.level,now=new Date(),monday=new Date(now.getFullYear(),now.getMonth(),now.getDate()-(now.getDay()+6)%7);
+    const week=Array.from({length:7},(_,i)=>{const from=new Date(monday);from.setDate(from.getDate()+i);const to=new Date(from);to.setDate(to.getDate()+1);return log.filter(({date})=>date>=from&&date<to).reduce((sum,{distance})=>sum+distance,0);});
+    const total=week.reduce((a,b)=>a+b,0),most=Math.max(...week,1),next=suggest(log,level),names=['lu','ma','me','je','ve','sa','di'];
+    const shown=WORKOUTS.filter(one=>kit==='all'||one.kit===kit);
+    const rows=plan(level,days);
+    view.replaceChildren(...[
+      head('Progresser'),
+      log.length>0&&make('div','card',make('h3',null,'Cette semaine'),make('p','reach',km(total)),make('ol',{class:'week','aria-label':'Distance par jour'},week.map((distance,i)=>{const bar=make('i');bar.style.height=Math.round(66*distance/most)+'px';return make('li',null,distance>0&&make('span',null,num(distance/1000)),bar,make('span',null,names[i]));}))),
+      make('div','card',make('h3',null,log.length?'Votre prochaine sortie':'Votre première sortie'),make('p','reach',`${km(next.distance)}, ${metres(next.climb)}`),make('p','note',next.text),make('button',{type:'button',class:'main-action',onclick:()=>onPlan(next.distance)},'Chercher cette balade')),
+      make('div','section',make('div','wanted',make('h3',null,'Ma semaine'),make('output',null,`${days} jour${days>1?'s':''}`)),make('input',{type:'range',min:1,max:7,value:days,'aria-label':'Jours actifs par semaine',onchange(){days=Number(this.value);write('days',days);draw();}}),
+        make('ul','rows',rows.map(({day,workoutId,text})=>{const workout=WORKOUTS.find(({id})=>id===workoutId),words=make('span','text',make('strong',null,workout?.name??(workoutId==='ride'?'Balade':'Repos')),make('small',null,workout?`${day}, ${Math.round(workout.minutes)} min`:workoutId==='ride'?`${day}. ${text}`:day));
+          return make('li',null,workout?make('button',{type:'button',class:'row',onclick:()=>open(workout)},words,icon('next')):make('div','row',words));}))),
+      make('div','section',make('h3',null,'Entraînements à la maison'),segments('Matériel',[['all','Tous'],['none',KIT.none],['trainer',KIT.trainer]],kit,value=>{kit=value;draw();}),
+        make('ul','rows',shown.map(workout=>make('li',null,make('button',{type:'button',class:'row',onclick:()=>open(workout)},make('span','text',make('strong',null,workout.name),make('small',null,`${Math.round(workout.minutes)} min, ${KIT[workout.kit].toLowerCase()}${workout.level>level?', un cran au-dessus de votre niveau':''}`)),icon('next')))))),
+      make('div','section',make('h3',null,'Mieux rouler'),TIPS.map(([name,text])=>make('details',null,make('summary',null,name),make('div',null,make('p','note',text))))),
+      make('p','note','Ces conseils sont généraux. En cas de douleur, de maladie ou de longue pause, demandez l’avis d’un médecin avant de reprendre.'),
+    ].filter(Boolean));
+  }
+  function open(workout){
+    dialog.replaceChildren(make('div','head',make('h2',{id:'workout-title'},workout.name),iconButton('close','Fermer',()=>dialog.close())),
+      make('p',null,workout.goal),make('p','note',`${Math.round(workout.minutes)} minutes, ${KIT[workout.kit].toLowerCase()}`),
+      make('button',{type:'button',class:'main-action',onclick:()=>run(workout)},icon('play'),'Commencer'),
+      make('ul','rows',workout.steps.map(({name,seconds,tip})=>make('li',null,make('div','row',make('span','text',make('strong',null,name),make('small',null,tip)),make('b',null,clock(seconds)))))),
+      make('p','note',make('a',{href:workout.source,target:'_blank',rel:'noopener noreferrer'},`Source : ${new URL(workout.source).hostname.replace('www.','')}`)));
+    if(!dialog.open)dialog.showModal();
+    dialog.scrollTop=0;
+  }
+  const clock=seconds=>`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;
+  function run(workout){
+    let index=0,ends=0,left=workout.steps[0].seconds*1000,playing=false,timer=0,lock=null;
+    const title=make('h2',{id:'workout-title'},workout.name),time=make('p',{class:'timer',role:'timer'}),name=make('p',{'aria-live':'polite'}),tip=make('p','note'),next=make('p','note'),bar=make('i'),toggle=make('button',{type:'button',class:'main-action',onclick:()=>playing?pause():play()});
+    const total=workout.steps.reduce((sum,{seconds})=>sum+seconds,0);
+    const now=()=>playing?Math.max(0,ends-Date.now()):left;
+    function show(){
+      const step=workout.steps[index],rest=now();
+      time.textContent=clock(Math.ceil(rest/1000));if(name.textContent!==step.name)name.textContent=step.name;tip.textContent=step.tip;
+      next.textContent=workout.steps[index+1]?`Ensuite : ${workout.steps[index+1].name}`:'Dernière étape';
+      bar.style.width=100*(workout.steps.slice(0,index).reduce((sum,{seconds})=>sum+seconds,0)+step.seconds-rest/1000)/total+'%';
+      toggle.replaceChildren(icon(playing?'pause':'play'),playing?'Pause':'Reprendre');
+    }
+    function move(by){
+      const over=playing?Math.min(0,ends-Date.now()):0;
+      index+=by;if(index>=workout.steps.length){finish();return;}
+      index=Math.max(0,index);left=workout.steps[index].seconds*1000;ends=Date.now()+left+(by>0?over:0);navigator.vibrate?.(200);show();
+    }
+    // The clock counts on real time: a page left in the background catches up.
+    function tick(){while(playing&&ends<=Date.now())move(1);if(playing)show();}
+    async function play(){playing=true;ends=Date.now()+left;clearInterval(timer);timer=setInterval(tick,200);show();try{lock=await navigator.wakeLock?.request('screen');if(!playing)lock?.release();}catch{}}
+    function pause(){left=now();playing=false;clearInterval(timer);lock?.release().catch(()=>{});show();}
+    function finish(){playing=false;clearInterval(timer);lock?.release().catch(()=>{});dialog.replaceChildren(cat(),make('h2',{id:'workout-title'},'Bravo, c’est fait'),make('p',null,`${workout.name}, ${Math.round(workout.minutes)} minutes. Buvez un peu et laissez redescendre le souffle.`),make('button',{type:'button',class:'main-action',onclick:()=>dialog.close()},'Terminer'));}
+    dialog.replaceChildren(make('div','head',title,iconButton('close','Arrêter',()=>dialog.close())),time,name,tip,make('div','progress',bar),next,toggle,make('div','pair',make('button',{type:'button',class:'quiet',onclick:()=>move(-1)},'Précédente'),make('button',{type:'button',class:'quiet',onclick:()=>move(1)},'Suivante')));
+    dialog.addEventListener('close',()=>{playing=false;clearInterval(timer);lock?.release().catch(()=>{});},{once:true});
+    play();
+  }
+  return {draw};
+}

@@ -1,0 +1,61 @@
+export function clothing(hours,bike,rider,{night=false}={}) {
+  const wear=[], carry=[], alerts=[]
+  const valid=hours.filter(h=>Number.isFinite(h?.feels)||Number.isFinite(h?.temp))
+  if (!valid.length) return {wear,carry,alerts:['Aucune prévision disponible.']}
+  const electric=bike.kind!=='muscle'
+  const speed=electric?(bike.kind==='e45'?35:23):12+3*rider.level
+  const felt=valid.map(h=>Number.isFinite(h.feels)?h.feels:h.temp)
+  const cold=Math.min(...felt)-speed/10-(electric?2:0)
+  const hot=Math.max(...felt,...valid.map(h=>Number.isFinite(h.temp)?h.temp:-Infinity))
+  const gust=valid.some(h=>h.gust>50)
+  const rain=valid.some(h=>h.rain>0 || h.rainChance>=40)
+  if (valid.some(h=>h.code>=95 && h.code<=99)) alerts.push('Orage annoncé. Reportez la sortie.')
+  if (valid.some(h=>(h.temp??h.feels)<=3)) alerts.push('Risque de verglas, surtout sur les ponts et à l’ombre.')
+  if (hot>=30) alerts.push('Forte chaleur. Privilégiez les heures fraîches et prévoyez de l’eau.')
+  if (gust) alerts.push('Rafales de plus de 50 km/h. Évitez les tronçons exposés.')
+  wear.push({id:'helmet',label:'Casque ajusté',why:'Pour protéger la tête en cas de chute.'},
+    {id:'base',label:hot>=22?'Maillot léger':'Maillot respirant',why:'Pour évacuer la transpiration.'})
+  const layers=felt[0]-speed/10-(electric?2:0)<15?wear:carry
+  if (cold<15) layers.push({id:'warm',label:cold<5?'Veste chaude':'Couche légère amovible',
+    why:electric?'Avec l’assistance, l’effort réchauffe moins.':'Le vent en roulant accentue le froid.'})
+  if (cold<8) layers.push({id:'gloves',label:'Gants longs et collant',why:'Pour les heures les plus froides.'})
+  if (rain) (valid[0].rain>0?wear:carry).push({id:'rain',label:'Veste de pluie',why:'Des précipitations sont possibles.'})
+  else if (gust || valid.some(h=>h.wind>=20) || cold<16)
+    carry.push({id:'wind',label:'Coupe-vent',why:'Pour les descentes et les portions exposées.'})
+  if (night) wear.push({id:'reflect',label:'Éléments réfléchissants',why:'Pour rester visible dans l’obscurité.'})
+  if (hot>=25) carry.push({id:'water',label:'Réserve d’eau',why:'Pour les heures chaudes.'})
+  return {wear,carry,alerts}
+}
+
+export function difficulty(route,bike,rider,seconds) {
+  const km=route.distance/1000, hours=seconds/3600
+  const effort=bike.kind==='muscle'?1:.72
+  const load=hours*14+effort*(km*.45+route.ascent/25+km*(route.surfaces?.rough??0))
+  const score=Math.min(100,Math.round(load/(.6+.3*rider.level)))
+  const label=score<30?'Facile':score<55?'Modérée':score<80?'Soutenue':'Difficile'
+  const reasons=[Math.round(km)+' km',Math.round(route.ascent)+' m de montée',Math.round(seconds/60)+' min en selle']
+  return {score,label,reasons}
+}
+
+export function suggest(rides,level) {
+  const recent=rides.filter(r=>Number.isFinite(r?.distance)&&r.distance>0).slice(-4)
+  const mean=(key,fallback)=>recent.length?recent.reduce((s,r)=>s+(Number.isFinite(r[key])?r[key]:0),0)/recent.length:fallback
+  const distance=Math.round(mean('distance',level*10000)*(recent.length?1.05:1)/100)*100
+  const climb=Math.round(mean('ascent',level*100))
+  return {distance,climb,text:'Visez environ '+(distance/1000).toLocaleString('fr-CH')+' km et '+climb+' m de montée à allure confortable. Écourtez si besoin.'}
+}
+
+export function rules(bike) {
+  if (bike.kind==='muscle') return [{
+    text:'De nuit, utilisez des feux fixes ou amovibles, non clignotants, blanc devant et rouge derrière.',
+    source:'https://www.bfu.ch/fr/conseils/faire-du-velo'
+  }]
+  const source='https://www.bfu.ch/media/3scho5yy/3-278_factsheet_mm_e-langsamverkehr_fr.pdf'
+  const texts=['Gardez les feux allumés même de jour.']
+  if (bike.kind==='e45') texts.push(
+    'Casque homologué et permis de conduire obligatoires.',
+    'Vérifiez les panneaux sur le trajet. Certains chemins sont interdits aux cyclomoteurs. Empruntez les voies cyclables sauf indication « Cyclomoteur facultatif » ou « Cyclomoteur interdit ».')
+  else if (bike.type==='cargo') texts.push('Pour un vélo-cargo électrique lourd, le casque homologué et le permis sont obligatoires.')
+  else texts.push('Empruntez les voies cyclables existantes.', 'Dès 14 ans avec permis M, dès 16 ans sans permis.')
+  return texts.map(text=>({text,source}))
+}

@@ -1,0 +1,26 @@
+# Privacy in BikeView
+
+BikeView has no account, advertising or audience analytics. It stores your records in the browser profile you use. Online planning still shares location information.
+
+## On this device
+
+- Local storage holds preferences, rider and bike settings. IndexedDB holds photos, saved rides and the ride log. Cache Storage holds the app files.
+- Photo resizing, GPX parsing, battery calculations and route matching run locally. BikeView does not upload your backup, photos, weight or ride log.
+- Location access is optional. You can search or tap the map instead. Following a ride uses a position watch until stopped. During a ride, its route and your last position on it are kept on the device so it can resume, and are deleted when you finish. The map can request new tiles as you move. Optional spoken turns use the browser's voice service, which may process text remotely.
+
+## When connected
+
+Your host sees requests for the app files. Each provider below also sees your IP address. Coordinates and searches in request URLs can appear in provider logs.
+
+- Viewing the map reveals the area and zoom level to federal map services. Search text, selected points and areas near the ride go to geo.admin.ch for places, stations, official routes and possible closures.
+- Planning sends stops or a loop start and routing options to brouter.de. A stop can be your precise position. [BRouter's policy](https://brouter.de/privacypolicy.html) describes two weeks of logs including coordinates and another ten days in hosting backups.
+- Open-Meteo receives route samples rounded to three decimal places with elevations. This can still identify an area. Reopening a saved or imported route online can trigger weather and nearby feature requests.
+- The worker never stores these third-party responses. Ordinary browser caching and provider retention depend on their own policies. See [sources and request details](SOURCES.md).
+
+For a sensitive trip, choose a public meeting point and review exports before sharing. GPX tracks can identify a home or workplace.
+
+## Keep or erase a copy
+
+In **Réglages → Mes données**, **Créer une copie** downloads a JSON file with bike and rider data, rides and the log. Photos are excluded. Keep the file private. **Restaurer** reads it locally and adds what is missing. Rides and bikes already on the device stay as they are.
+
+**Tout effacer** removes BikeView records and preferences. To remove the app cache and permissions too, clear the site's data and reset location access in the browser. This may affect other apps on the same origin. Downloads, shared copies and provider logs are separate. Storage limits, private browsing and browser cleanup can remove local data.
