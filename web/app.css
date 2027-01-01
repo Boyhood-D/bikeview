@@ -172,7 +172,7 @@ details[open]>div{transform-origin:0 0}@supports not (interpolate-size:allow-key
 .reach{font-size:2rem;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
 
 /* Progress */
-.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:end;gap:6px;height:96px}.week li:not(:has(span+i)) i{background:var(--fill)}.week li{display:grid;justify-items:center;align-content:end;gap:5px;height:100%;font-size:.78rem;color:var(--muted)}.week i{width:100%;max-width:24px;min-height:6px;border-radius:12px;background:var(--action)}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:end;gap:6px;height:96px}.week li{display:grid;justify-items:center;align-content:end;gap:5px;height:100%;font-size:.78rem;color:var(--muted)}.week i{width:100%;max-width:24px;min-height:6px;border-radius:12px;background:var(--action)}
 .dialog{width:min(440px,calc(100% - 24px));max-height:calc(100dvh - 24px);padding:22px;border:0;border-radius:var(--r-sheet);background:var(--panel);color:var(--text);box-shadow:0 20px 60px rgba(0,0,0,.3)}.dialog::backdrop{background:rgba(12,18,22,.5)}.dialog[open]{animation:rise .38s var(--spring)}.dialog[open]::backdrop{animation:appear .2s}
 @keyframes rise{from{opacity:0;transform:translateY(28px) scale(.97)}}@keyframes appear{from{opacity:0}}
 .dialog,.dialog form{gap:14px}.dialog[open],.dialog form{display:grid}.dialog h2{font-size:1.35rem;line-height:1.2}.dialog p,.dialog li{line-height:1.5}
@@ -295,3 +295,30 @@ svg.glyph{fill:currentColor;stroke:currentColor;stroke-width:5}.glyph .soft{stro
 .i-sun .soft,.i-storm .soft{fill:var(--sun);opacity:.95}:is(.i-rain,.i-snow) .soft{fill:#5aa7dc;opacity:.42}.i-cloud .soft{opacity:.16}
 /* Two actions side by side keep one line each */
 .pair>button{padding-inline:10px}
+
+/* Progress: the cat shows the exercise on a sunny square, in both themes. */
+.figure-box{display:block;flex:none;border-radius:var(--r-card);background:#ffe9a8;overflow:hidden}.figure-box>svg{display:block;width:100%;height:100%}.figure-box.small{width:54px;height:54px;padding:3px;border-radius:16px}.figure-box .bicycle{color:#1c6a4c;padding:12%;stroke-width:5}.figure-box.small .bicycle{padding:8%;stroke-width:6}
+.row>.figure-box.small{margin-left:-4px}
+.meter{display:grid;gap:7px}.meter p{display:flex;align-items:center;gap:8px;line-height:1.3}.meter p>svg{width:22px;height:22px;color:var(--muted)}.meter p>svg:last-child:not(:first-child){color:var(--good)}.meter strong{flex:1;font-weight:550}.meter span{color:var(--muted);font-size:.92rem}.meter b{color:var(--text);font-size:1.25rem;font-variant-numeric:tabular-nums}
+.track{height:10px;border-radius:5px;background:var(--fill);overflow:hidden}.track i{display:block;height:100%;border-radius:5px;background:var(--action);transform-origin:0 50%}
+.card>.fold{background:none;margin:0 -16px -14px;border-radius:0}.card>.fold>summary{min-height:48px}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.day{display:grid;justify-items:center;gap:5px;padding:8px 0;border-radius:18px;color:var(--muted);font-size:.86rem;font-weight:550;transition:background .2s,transform .16s var(--out)}.day:active{transform:scale(.95)}
+.day i{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--group)}.day svg{width:20px;height:20px}.day.done i{background:var(--action);color:var(--on-action)}.day.today>span{color:var(--text);font-weight:700}.day[aria-pressed=true]{background:var(--fill);box-shadow:inset 0 0 0 2px var(--action)}.day:not(.done) i>.i-heart{opacity:.45}.day.today i{box-shadow:0 0 0 2.5px var(--sun)}
+.today-row{display:flex;align-items:center;gap:14px}.today-row>div{flex:1;min-width:0}.today-row strong{font-size:1.15rem}.today-row .figure-box.small{width:84px;height:84px;border-radius:20px}.nap{flex:none;width:84px}.nap .mascot{width:100%}
+.card.day-card{min-height:128px;align-content:start}
+.week b{font-size:.78rem;font-weight:550;color:var(--text)}ol.week{grid-template-columns:repeat(8,minmax(0,1fr));height:104px}ol.week li i{background:var(--action);opacity:.45;min-height:3px}ol.week li.now i{opacity:1}ol.week li.now>span{color:var(--text);font-weight:600}
+details>summary>svg{width:22px;height:22px;color:var(--muted);flex:none}
+.traits{display:flex;flex-wrap:wrap;gap:8px}.traits li{display:flex;align-items:center;gap:6px;padding:6px 12px 6px 9px;border-radius:18px;background:var(--fill);font-size:.92rem;font-weight:550;line-height:1.3}.traits svg{width:19px;height:19px}
+.block{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}.block .rows{margin:0 -22px;border-radius:0}.block .row{padding-inline:22px}.block b{font-variant-numeric:tabular-nums}
+.stage{display:grid;place-items:center;height:clamp(150px,34dvh,300px)}.stage .figure-box{height:100%;aspect-ratio:1;border-radius:var(--r-sheet)}.stage .mascot{width:auto;height:88%}.resting .stage .figure-box{opacity:.55}
+.spin .wheel{transform-box:fill-box;transform-origin:center;animation:turn 1.1s linear infinite}.held .spin .wheel{animation-play-state:paused}
+.now{text-align:center}.now h3{font-size:1.5rem;line-height:1.15}.now .note:empty{display:none}#workout .timer{font-size:clamp(3.6rem,20vw,5.4rem)}#workout .timer+p{min-height:3em;font-size:1rem;font-weight:500}#workout .timer~.note{text-align:center}
+.controls{position:sticky;bottom:0;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;background:var(--panel)}.controls .icon{width:52px;height:52px;margin:0;background:var(--fill)}
+@media(orientation:landscape) and (max-height:520px){.stage{height:120px}}
+
+/* The choice of the map stands beside its button, so the change is seen at once. */
+.dialog.layers{position:fixed;inset:calc(12px + env(safe-area-inset-top)) calc(70px + env(safe-area-inset-right)) auto auto;margin:0;width:min(300px,calc(100% - 84px));padding:12px 14px 14px;gap:10px;border-radius:26px;transform-origin:100% 40px;transform:scale(.92)}.dialog.layers[open]{transform:none;animation:none;transition:opacity .22s var(--out),transform .3s var(--spring)}@starting-style{.dialog.layers[open]{opacity:0;transform:scale(.92)}}.dialog.layers::backdrop{background:transparent}.layers .head h2{font-size:1.2rem}.layers .head .icon{margin-right:-8px}.layers .grounds button{background:var(--fill)}.layers .grounds span{height:74px}.layers .rows{margin:0 -14px -6px;background:none}.layers .row{padding-inline:14px}
+:root[data-base=satellite]{--glass:rgba(247,251,244,.95)}:root[data-base=satellite][data-theme=dark]{--glass:rgba(22,37,31,.94)}:root[data-base=satellite] .credits{color:#fff;text-shadow:0 0 3px #000,0 1px 4px #000}
+.more{display:grid;gap:10px}.more .rows.flat{margin:0 -16px}.follow .facts small{display:block;font-size:.84rem;font-weight:450;color:var(--muted)}.follow .deeds [aria-expanded=true]{background:var(--action);color:var(--on-action)}
+.choice{position:relative}.choice>svg{position:absolute;top:10px;right:10px;width:18px;height:18px;color:var(--action)}
+@media(max-height:500px){.follow:has(.more:not([hidden])) :is(.facts,.note,.ahead){display:none}}

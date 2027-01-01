@@ -6,13 +6,24 @@ import {haversine} from './route.js';
 const UNIT=111320;
 // Every segment that passes near a position, with the nearest point on it.
 export function near(points,position,limit){
-  const scale=Math.cos(position.lat*Math.PI/180),found=[];let best=null;
+  // Squaring can round a tie either way. Only close calls need the original gap.
+  const scale=Math.cos(position.lat*Math.PI/180),found=[],slack=1+8*Number.EPSILON,within=limit*limit*slack;
+  let least=Infinity,bx,by,dist,best=null;
   for(let i=1;i<points.length;i++){
     const a=points[i-1],b=points[i],ax=(a.lon-position.lon)*UNIT*scale,ay=(a.lat-position.lat)*UNIT,dx=(b.lon-a.lon)*UNIT*scale,dy=(b.lat-a.lat)*UNIT;
-    const part=Math.min(1,Math.max(0,-(ax*dx+ay*dy)/(dx*dx+dy*dy||1))),spot={gap:Math.hypot(ax+part*dx,ay+part*dy),dist:a.dist+part*(b.dist-a.dist)};
-    if(!best||spot.gap<best.gap)best=spot;
-    if(spot.gap<=limit)found.push(spot);
+    const part=Math.min(1,Math.max(0,-(ax*dx+ay*dy)/(dx*dx+dy*dy||1))),x=ax+part*dx,y=ay+part*dy,square=x*x+y*y;
+    if(square<=within){
+      const gap=Math.hypot(x,y);
+      if(gap<=limit){
+        const spot={gap,dist:a.dist+part*(b.dist-a.dist)};
+        found.push(spot);if(!best||gap<best.gap)best=spot;
+      }
+    }
+    if(best||square>least*slack||x===bx&&y===by)continue;
+    if(i>1&&!(square*slack<least||Math.hypot(x,y)<Math.hypot(bx,by)))continue;
+    least=square;bx=x;by=y;dist=a.dist+part*(b.dist-a.dist);
   }
+  if(!best&&points.length>1)best={gap:Math.hypot(bx,by),dist};
   return {found,best};
 }
 
@@ -26,7 +37,7 @@ export function cleanKept(kept,end=Infinity){
 const NAP=30;
 export function createTracker(route,{speed=5,kept=null}={}){
   const {points}=route,end=points.at(-1).dist,turns=route.turns??[];
-  let last=null,dist=null,top=0,low=0,away=0,jump=null,reverse=false,ridden=0,covered=0,from=0,mark=0;
+  let last=null,dist=null,top=0,low=0,away=0,jump=null,reverse=false,leapt=false,ridden=0,covered=0,from=0,mark=0;
   if(kept)({last,dist,top,low,ridden,covered,from,mark}=kept);
   // Only ground never ridden before counts: trembling at a red light covers nothing.
   const reach=at=>{if(at>mark){covered+=at-Math.max(mark,dist-60);mark=at;}};
@@ -39,8 +50,10 @@ export function createTracker(route,{speed=5,kept=null}={}){
     const position={lon,lat},moved=last?haversine(last.position,position):0,seconds=last?Math.max(0,(time-last.time)/1000):0;
     // Jitter while standing still adds nothing; no rider covers 25 metres in a second.
     const real=moved>Math.max(12,accuracy);
-    const nap=seconds>NAP;
-    if(!nap&&real&&moved<seconds*25+Math.max(5,accuracy))ridden+=moved;
+    const nap=seconds>NAP,possible=moved<seconds*25+Math.max(5,accuracy),plausible=real&&possible&&!leapt;
+    // The way back from a jump is not ridden either.
+    if(real)leapt=!possible&&!nap;
+    if(!nap&&plausible)ridden+=moved;
     if(!last||real||nap)last={position,time};
     const limit=Math.max(35,Math.min(60,20+accuracy*1.5)),{found,best}=near(points,position,limit);
     if(dist===null){
@@ -56,7 +69,8 @@ export function createTracker(route,{speed=5,kept=null}={}){
         // Waiting does not turn a bike around.
         if(reverse&&dist<=low+25){low=Math.min(low,dist);return result('reverse',there.gap);}
         top=low=dist;reverse=false;return result(end-dist<30&&covered>end*.5?'end':'on',there.gap);}
-      ridden+=moved;away=2;
+      if(plausible)ridden+=moved;
+      away=2;
     }
     const slack=25+accuracy,ahead=Math.min(moved*1.7,Math.max(60,seconds*25)*1.7)+slack;
     const expected=dist+(reverse?-1:1)*(real?moved:0),cost=({gap,dist:at})=>gap+Math.abs(at-expected)*.25;

@@ -1,6 +1,7 @@
 // The optional account: an address, a password, and a copy of the records kept by Firebase (Google) in Zurich.
 // Plain requests, no library. Nothing leaves before someone signs in and confirms the address.
-import {state,read,write,all,get,take,sent,noteAll,erase,KEPT,ROOM,cleanBike,cleanRider,cleanMe,cleanRide,cleanLog} from './store.js';
+import {state,read,write,all,get,take,sent,noteAll,erase,KEPT,ROOM,cleanBike,cleanRider,cleanMe,cleanRide,cleanLog,workouts} from './store.js';
+import {cleanDone} from './training.js';
 
 // These three values name the project. They are public: the rules in firestore.rules protect the data, not the key.
 const KEY='AIzaSyD417DbhyWg7cvn-_t8EGr9pOOtF6n3dVI',ROOT='projects/bikeview-switzerland/databases/(default)/documents';
@@ -135,7 +136,10 @@ const SETTINGS=['theme','motion','text','opening','line','lang','voice','awake',
 // The order of the fields means nothing.
 const plain=value=>Array.isArray(value)?value.map(plain):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,plain(value[key])])):value;
 const same=(a,b)=>JSON.stringify(plain(a))===JSON.stringify(plain(b));
-const local=()=>({me:cleanMe(read('me',{})),rider:cleanRider(read('rider',{})),bikes:[].concat(read('bikes',[])).map(cleanBike),chosen:read('chosen',null),plan:read('plan',{}),days:read('days',3),settings:Object.fromEntries(SETTINGS.map(name=>[name,read('settings',{})[name]??window.bikeviewSettings.get(name)]))});
+const local=()=>({me:cleanMe(read('me',{})),rider:cleanRider(read('rider',{})),bikes:[].concat(read('bikes',[])).map(cleanBike),chosen:read('chosen',null),plan:read('plan',{}),days:read('days',3),done:workouts(),settings:Object.fromEntries(SETTINGS.map(name=>[name,read('settings',{})[name]??window.bikeviewSettings.get(name)]))});
+// A version before 0.8.0 knows no workouts: what it leaves out is not taken back.
+// A workout done on either side counts once. One taken back on a side goes from the other too.
+const doneOf=(was,here=[],there=[])=>{const dates=list=>new Set((list??[]).map(({date})=>date)),old=dates(was),a=dates(here),b=dates(there);return cleanDone([...here,...there.filter(({date})=>!a.has(date))].filter(({date})=>!old.has(date)||a.has(date)&&b.has(date)));};
 export function merge(base,mine,theirs){
   if(!theirs)return mine;
   const pick=(was,here,there)=>base&&!same(was,here)?here:there??here,fields=name=>Object.fromEntries([...new Set([...Object.keys(theirs[name]??{}),...Object.keys(mine[name]??{})])].map(key=>[key,pick(base?.[name]?.[key],mine[name]?.[key],theirs[name]?.[key])]));
@@ -152,14 +156,14 @@ export function merge(base,mine,theirs){
     else bikes.push(b);
   }
   const me=fields('me');if(!base)for(const key of ['name','bio'])me[key]=theirs.me?.[key]||mine.me?.[key]||'';
-  return {me,rider:fields('rider'),bikes,chosen:pick(base?.chosen,mine.chosen,theirs.chosen),plan:fields('plan'),days:pick(base?.days,mine.days,theirs.days),settings:fields('settings')};
+  return {me,rider:fields('rider'),bikes,chosen:pick(base?.chosen,mine.chosen,theirs.chosen),plan:fields('plan'),days:pick(base?.days,mine.days,theirs.days),done:doneOf(base?.done,mine.done,theirs.done??base?.done),settings:fields('settings')};
 }
 let quiet=false;
 function apply(next){quiet=true;try{place(next);}finally{quiet=false;}}
 function place(next){
   state.me=cleanMe(next.me);state.rider=cleanRider(next.rider);state.bikes=(Array.isArray(next.bikes)?next.bikes:[]).slice(0,ROOM).map(cleanBike);state.chosen=typeof next.chosen==='string'?next.chosen:null;
   for(const name of SETTINGS)if(window.bikeviewSettings.get(name)!==next.settings?.[name])window.bikeviewSettings.set(name,next.settings?.[name]);
-  if(![write('plan',next.plan&&typeof next.plan==='object'?next.plan:{}),write('days',next.days),state.save(),state.keepMe()].every(Boolean))throw new Refused('STORAGE');
+  if(![write('plan',next.plan&&typeof next.plan==='object'?next.plan:{}),write('days',next.days),write('done',cleanDone(next.done)),state.save(),state.keepMe()].every(Boolean))throw new Refused('STORAGE');
 }
 const mark=({uid,since,base,ready})=>{if(!write('link',{uid,since,base,ready}))throw new Refused('STORAGE');};
 async function profile(uid,link){
@@ -180,23 +184,34 @@ async function profile(uid,link){
   }
   throw new Refused('BUSY');
 }
+async function receive(kind,own,fields){
+  let entry;
+  try{entry=fields.gone.booleanValue?null:await opened(kind,own,toBytes(fields.data.bytesValue));}
+  catch(error){if(error.code==='OLD_BROWSER')throw error;return;}
+  // Only a damaged record can be skipped. A failed write must be retried.
+  try{await take(kind,own,entry);moved=true;}
+  catch(error){if(error?.message!=='Another record')throw new Refused('STORAGE');}
+}
 // What changed in the account since the last time, oldest first. A minute is read twice: a record may arrive late.
 async function pull(uid,link,known){
-  let from=link.since?new Date(Date.parse(link.since)-60000).toISOString():null,after=null;
+  const from=link.since?new Date(Date.parse(link.since)-60000).toISOString():null;
+  const page=async structuredQuery=>(await store(`/users/${uid}:runQuery`,{structuredQuery})).map(({document})=>document).filter(Boolean);
+  const unseen=({name,updateTime})=>!updateTime||seen.get(name.split('/').pop())!==updateTime;
+  let after=null;
   for(;;){
-    const answer=await store(`/users/${uid}:runQuery`,{structuredQuery:{from:[{collectionId:'items'}],orderBy:[{field:{fieldPath:'changed'}},{field:{fieldPath:'__name__'}}],limit:PAGE,
-      ...from&&{where:{fieldFilter:{field:{fieldPath:'changed'},op:'GREATER_THAN_OR_EQUAL',value:{timestampValue:from}}}},...after&&{startAt:{values:after,before:false}}}});
-    const found=answer.map(({document})=>document).filter(Boolean);
-    for(const {name,fields,updateTime} of found){
-      const id=name.split('/').pop(),kind=fields.kind.stringValue,own=id.slice(kind.length+1);known.add(id);
-      after=[{timestampValue:fields.changed.timestampValue},{referenceValue:name}];
-      if(KEPT.includes(kind)&&seen.get(id)!==updateTime){
-        try{await take(kind,own,fields.gone.booleanValue?null:await opened(kind,own,toBytes(fields.data.bytesValue)));moved=true;}
-        // A damaged record is left out, a device that refuses to write is not.
-        catch(error){if(error.code==='OLD_BROWSER')throw error;if(error instanceof DOMException||error.message==='Storage refused')throw new Refused('STORAGE');}
-        seen.set(id,updateTime);
+    const query={from:[{collectionId:'items'}],orderBy:[{field:{fieldPath:'changed'}},{field:{fieldPath:'__name__'}}],limit:PAGE,
+      ...from&&{where:{fieldFilter:{field:{fieldPath:'changed'},op:'GREATER_THAN_OR_EQUAL',value:{timestampValue:from}}}},...after&&{startAt:{values:after,before:false}}};
+    // Check each page before downloading photos and rides in the overlap again.
+    let found=link.fresh?null:await page({...query,select:{fields:[{fieldPath:'changed'}]}});
+    if(!found||found.some(unseen))found=await page(query);
+    for(const doc of found){
+      const {name,fields,updateTime}=doc,id=name.split('/').pop();known.add(id);
+      if(unseen(doc)){
+        const kind=fields.kind.stringValue;
+        if(KEPT.includes(kind)){await receive(kind,id.slice(kind.length+1),fields);seen.set(id,updateTime);}
       }
       link.since=fields.changed.timestampValue;
+      after=[{timestampValue:link.since},{referenceValue:name}];
     }
     if(found.length<PAGE)return;
   }

@@ -354,9 +354,24 @@ function near(route,lon,lat){
   if(!traces.has(route))traces.set(route,samples(route.points,Math.min(900,Math.max(40,Math.round(route.distance/60)))));
   return project(traces.get(route),{lon,lat},0).best;
 }
+function envelope(points,metres){
+  let [west,south,east,north]=[180,90,-180,-90];
+  for(const {lon,lat} of points){west=Math.min(west,lon);east=Math.max(east,lon);south=Math.min(south,lat);north=Math.max(north,lat);}
+  // A degree of longitude is shortest at the northern edge.
+  const y=metres/111000,x=y/Math.cos((north+y)*Math.PI/180);
+  return [west-x,south-y,east+x,north+y].map(value=>value.toFixed(6));
+}
 export async function stationsNear(route,{signal}={}){
   const count=Math.min(7,Math.max(2,Math.ceil(route.distance/7000))),found=new Map();
-  const answers=await Promise.allSettled(samples(route.points,count).map(({lon,lat})=>json(identify({geometry:[lon-.045,lat-.03,lon+.045,lat+.03].map(value=>value.toFixed(3)),geometryType:'esriGeometryEnvelope',layers:'all:ch.bav.haltestellen-oev',returnGeometry:true,geometryFormat:'geojson',limit:200}),{signal,limit:2e6,keep:true})));
+  const cuts=samples(route.points,count+1);
+  let next=0;
+  const answers=await Promise.allSettled(cuts.slice(1).map((end,i)=>{
+    // Include every bend between the two cuts, even on a long ride.
+    const stretch=[cuts[i]];
+    while(next<route.points.length&&route.points[next].dist<end.dist)stretch.push(route.points[next++]);
+    stretch.push(end);
+    return json(identify({geometry:envelope(stretch,2500),geometryType:'esriGeometryEnvelope',layers:'all:ch.bav.haltestellen-oev',returnGeometry:true,geometryFormat:'geojson',limit:200}),{signal,limit:2e6,keep:true});
+  }));
   if(answers.every(({status})=>status==='rejected'))throw answers[0].reason;
   for(const {value} of answers)for(const {geometry,properties} of value?.results??[]){
     if(!/train|zug/i.test(properties?.verkehrsmittel_fr??''))continue;
@@ -368,9 +383,7 @@ export async function stationsNear(route,{signal}={}){
   return [...found.values()].sort((a,b)=>a.dist-b.dist);
 }
 export async function closuresNear(route,{signal}={}){
-  let [west,south,east,north]=[180,90,-180,-90];
-  for(const {lon,lat} of route.points){west=Math.min(west,lon);east=Math.max(east,lon);south=Math.min(south,lat);north=Math.max(north,lat);}
-  const {results=[]}=await json(identify({geometry:[west,south,east,north].map(value=>value.toFixed(4)),geometryType:'esriGeometryEnvelope',layers:'all:ch.astra.veloland-sperrungen_umleitungen,ch.astra.mountainbikeland-sperrungen_umleitungen',returnGeometry:true,geometryFormat:'geojson',limit:100}),{signal,limit:5e6,keep:true});
+  const {results=[]}=await json(identify({geometry:envelope(route.points,90),geometryType:'esriGeometryEnvelope',layers:'all:ch.astra.veloland-sperrungen_umleitungen,ch.astra.mountainbikeland-sperrungen_umleitungen',returnGeometry:true,geometryFormat:'geojson',limit:100}),{signal,limit:5e6,keep:true});
   const seen=new Set();let room=200000;
   return results.flatMap(({id,geometry,properties:p})=>{
     const lines=(geometry?.geometries??[geometry]).flatMap(part=>linesOf(part?.coordinates)).map(line=>line.filter(point=>Number.isFinite(point?.[0])));

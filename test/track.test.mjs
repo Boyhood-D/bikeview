@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createTracker} from '../web/track.js';
+import {createTracker,near} from '../web/track.js';
 
 const M=1/111320,lon=metres=>7.5+metres*M/Math.cos(47*Math.PI/180),lat=metres=>47+metres*M;
 function line(corners,turns=[]){
@@ -14,6 +14,30 @@ function line(corners,turns=[]){
   return {points,turns};
 }
 const walker=route=>{const tracker=createTracker(route);let time=0;return (x,y,accuracy=8,seconds=2)=>tracker.update({lon:lon(x),lat:lat(y),accuracy,time:time+=seconds*1000});};
+
+test('projection agrees exactly with checking every segment',()=>{
+  let seed=17;
+  const random=()=>((seed=seed*16807%2147483647)/2147483647-.5)*500;
+  for(let n=0;n<100;n++){
+    const points=Array.from({length:30},(_,i)=>({lon:lon(random()),lat:lat(random()),dist:i*100}));
+    points[4]=points[3];
+    const p={lon:lon(random()),lat:lat(random())},scale=Math.cos(p.lat*Math.PI/180);
+    const spots=points.slice(1).map((b,i)=>{
+      const a=points[i],x=(a.lon-p.lon)*111320*scale,y=(a.lat-p.lat)*111320,dx=(b.lon-a.lon)*111320*scale,dy=(b.lat-a.lat)*111320;
+      const t=Math.min(1,Math.max(0,-(x*dx+y*dy)/(dx*dx+dy*dy||1)));
+      return {gap:Math.hypot(x+t*dx,y+t*dy),dist:a.dist+t*(b.dist-a.dist)};
+    });
+    const best=spots.reduce((a,b)=>b.gap<a.gap?b:a);
+    for(const limit of [0,35,best.gap])assert.deepEqual(near(points,p,limit),{found:spots.filter(s=>s.gap<=limit),best});
+  }
+});
+test('off the route after a silence, only plausible movement counts',()=>{
+  const go=walker(line([[0,0],[500,0]]));
+  go(0,0);
+  assert.equal(go(0,2000,8,31).ridden,0);
+  assert.equal(go(0,2005,8,31).ridden,0);
+  assert.ok(Math.abs(go(0,2105,8,31).ridden-100)<1);
+});
 
 test('a position error does not jump to the way back beside it',()=>{
   const go=walker(line([[0,0],[500,0],[500,20],[0,20]]));
@@ -117,4 +141,9 @@ test('a kept place outside the line is refused',async()=>{
   const {cleanKept}=await import('../web/track.js'),good={last:null,dist:50,top:50,low:50,ridden:60,covered:50,from:0,mark:50};
   assert.ok(cleanKept(good,1000));
   for(const bad of [{dist:9e4},{top:-5},{ridden:-1},{last:{time:Date.now()+1e7,position:{lon:7,lat:47}}}])assert.equal(cleanKept({...good,...bad},1000),null);
+});
+test('a jump of the GPS and its way back add no distance',()=>{
+  const go=walker(line([[0,0],[2000,0]]));
+  go(0,0);go(200,0,8,1);assert.equal(go(0,0,8,8).ridden,0);
+  assert.ok(Math.abs(go(50,0,8,8).ridden-50)<1);
 });

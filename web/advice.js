@@ -54,7 +54,7 @@ export function bestStarts(read,timeAt,seconds,now=Date.now(),secondsIn=()=>seco
     for(let at=Math.ceil(Math.max(now+6e5,rise)/18e5)*18e5;at+seconds*1000<set-18e5;at+=36e5) {
       let weather
       try{weather=read.at(timeAt,new Date(at))}catch{continue}
-      if(weather.hours.length<read.places) continue
+      if(weather.hours.length<read.places||weather.hours.some(({code})=>code>=95)) continue
       tried.push({start:new Date(at),score:comfort(weather.hours),hours:weather.hours})
     }
     // Another wind makes another duration: the ride must still be over before dark.

@@ -1,86 +1,83 @@
-// Getting better: what was ridden, what to try next, and workouts at home.
-import {$,make,icon,segments,head,iconButton,km,metres,num,buzz,steady} from './dom.js';
-import {state,all,read,write,cleanLog} from './store.js';
-import {WORKOUTS,plan} from './training.js';
-import {cat} from './mascot.js';
-import {say} from './lang.js';
+// Getting better: the week so far, what to do today, and workouts at home.
+import {$,make,icon,segments,quick,fold,head,km,metres,num,steady,duration} from './dom.js';
+import {state,all,read,write,cleanLog,workouts} from './store.js';
+import {WORKOUTS,GROUPS,GOAL,DAYS,plan,weekOf,weeksOf,dayOf} from './training.js';
+import {figure} from './figures.js';
+import {createWorkout,EFFORT,minutes} from './workout.js';
+import {sleeper} from './mascot.js';
+import {say,locale} from './lang.js';
 import {suggest} from './advice.js';
-import {turnTo,burst} from './motion.js';
+import {turnTo} from './motion.js';
 
-const KIT={none:'Sans matériel',trainer:'Home-trainer',bands:'Élastiques'};
-const TIPS=[['Changez de vitesse avant la montée','Passez un rapport plus facile avant que ça monte. Les jambes et le moteur forcent moins.'],['Pédalez plus vite, moins fort','Visez 70 à 90 tours par minute. C’est plus doux pour les genoux et plus économe en batterie.'],['Mangez et buvez tôt','Buvez quelques gorgées toutes les 15 à 20 minutes, sans attendre la soif. Au-delà d’une heure et demie, prenez à manger.'],['Gardez du souffle','Si vous pouvez parler en phrases courtes, l’allure est bonne pour progresser.'],['Gonflez vos pneus','Une fois par mois, à la pression écrite sur le flanc. Des pneus mous coûtent de l’autonomie.'],['Regardez loin dans les virages','Freinez avant le virage, regardez la sortie, et le vélo suit.']];
-
+const TIPS=[
+  ['Sur la route','road',[['Changez de vitesse avant la montée','Passez un rapport plus facile avant que ça monte. Les jambes et le moteur forcent moins.'],['Pédalez plus vite, moins fort','Visez 70 à 90 tours par minute. C’est plus doux pour les genoux et plus économe en batterie.'],['Regardez loin dans les virages','Freinez avant le virage, regardez la sortie, et le vélo suit.'],['Gardez du souffle','Si vous pouvez parler en phrases courtes, l’allure est bonne pour progresser.']]],
+  ['Votre corps','heart',[['Mangez et buvez tôt','Buvez quelques gorgées toutes les 15 à 20 minutes, sans attendre la soif. Au-delà d’une heure et demie, prenez à manger.'],['Partez doucement','Roulez facilement les dix premières minutes. Les muscles se réchauffent et la suite paraît plus légère.'],['Laissez un jour entre deux efforts','Les muscles se renforcent pendant le repos. Alternez une journée soutenue et une journée facile.']]],
+  ['Votre vélo','bike',[['Gonflez vos pneus','Une fois par mois, à la pression écrite sur le flanc. Des pneus mous coûtent de l’autonomie.'],['Réglez la hauteur de selle','Talon sur la pédale au plus bas, la jambe est presque tendue. Trop basse, la selle fatigue les genoux.'],['Baissez l’assistance sur le plat','Gardez le mode fort pour les montées. Vous travaillez plus et la batterie va plus loin.']]],
+];
 const NAMES=['week','exercises','tips'];
+
 export function createProgress({onPlan}){
-  const view=$('view-progress'),dialog=$('workout');const wanted=read('days',3);let turn=0,days=Number.isInteger(wanted)?Math.min(7,Math.max(1,wanted)):3,kit='all',part='week';
+  const view=$('view-progress');const wanted=read('days',3);let turn=0,days=Number.isInteger(wanted)?Math.min(7,Math.max(1,wanted)):3,kind='all',part='week',picked=null;
+  const workout=createWorkout({onDone:()=>{if(!view.hidden)draw();}});
+  const names=()=>Array.from({length:7},(_,i)=>new Date(2024,0,i+1).toLocaleDateString(locale(),{weekday:'narrow'}));
+  // How far a goal is, said in figures and shown by a bar.
+  const meter=(mark,name,now,goal,unit)=>{const bar=make('i'),full=now>=goal;bar.style.transform=`scaleX(${Math.min(1,now/goal)})`;return make('div','meter'+(full?' full':''),make('p',null,icon(mark),make('strong',null,name),make('span',null,make('b',null,num(now)),' ',say('sur {0} {1}',String(goal),say(unit))),full&&icon('check')),make('div','track',bar));};
+
+  function weekPart(log,lost){
+    const done=workouts(),level=state.rider.level,week=weekOf(log,done),today=(new Date().getDay()+6)%7,rows=plan(level,days),at=picked??today,letters=names();
+    const active=({rides,workouts})=>rides.length+workouts.length>0;
+    const strip=make('div',{class:'days',role:'group','aria-label':'Jours de la semaine'},week.days.map((day,i)=>{const {workoutId}=rows[i],was=active(day),mark=was?'check':workoutId==='ride'?'bike':workoutId==='rest'?'heart':'legs';
+      return make('button',{type:'button',class:`day${was?' done':''}${i===today?' today':''}`,'aria-pressed':String(i===at),'aria-label':`${say(DAYS[i])}, ${say(was?'Fait':workoutId==='ride'?'Balade':workoutId==='rest'?'Repos':WORKOUTS.find(({id})=>id===workoutId).name)}`,onclick(){picked=i===today?null:i;draw().then(()=>view.querySelector('.day-card')?.animate?.([{opacity:0,transform:`translateX(${i>at?14:-14}px)`},{opacity:1,transform:'none'}],{duration:document.documentElement.dataset.motion==='reduced'?1:240,easing:'cubic-bezier(.23,1,.32,1)'}));}},make('span',null,letters[i]),make('i',null,icon(mark)));}));
+    return [
+      lost&&make('p','note','L’appareil refuse de lire votre journal. Ces conseils ne tiennent compte que de votre niveau.'),
+      make('div','card',make('h3',null,'Cette semaine',week.distance>0&&make('small',null,km(week.distance))),
+        meter('time','Endurance',week.minutes,GOAL.minutes,'min'),meter('strength','Renforcement',week.strong,GOAL.days,'jours'),
+        fold('goal','info','D’où viennent ces objectifs ?',null,view.querySelector('[data-name=goal]')?.open,make('p','note','L’OMS conseille au moins 150 minutes d’activité modérée par semaine, et le NHS britannique deux jours de renforcement. Les balades, pauses comprises, le home-trainer et la marche comptent comme endurance. Chaque minute compte, même loin de l’objectif.'),
+          make('p','note',make('a',{href:'https://www.who.int/initiatives/behealthy/physical-activity',target:'_blank',rel:'noopener noreferrer'},'OMS'),', ',make('a',{href:'https://www.nhs.uk/live-well/exercise/how-to-improve-strength-flexibility/',target:'_blank',rel:'noopener noreferrer'},'NHS')))),
+      make('div','section',make('h3',null,'Mon programme'),strip,dayCard(week.days[at],rows[at],at-today,log,level),
+        fold('pace','tune','Jours actifs par semaine',String(days),view.querySelector('[data-name=pace]')?.open,make('input',{type:'range',min:1,max:7,value:days,'aria-label':'Jours actifs par semaine',oninput(){this.closest('details').querySelector('summary small').textContent=this.value;},onchange(){days=Number(this.value);picked=null;write('days',days);dispatchEvent(new Event('localchange'));draw();}}),make('p','note','Le programme suit aussi votre niveau, à choisir dans le profil.'))),
+      log.length>0&&trend(log),
+    ];
+  }
+  function dayCard({date,rides,workouts:done},{day,workoutId},away,log,level){
+    const name=away===0?'Aujourd’hui':away===1?'Demain':away===-1?'Hier':day;
+    const was=[...rides.map(({name:title,distance,seconds})=>[document.createTextNode(title),`${km(distance)}, ${duration(seconds)}`]),...done.map(({id,seconds})=>[WORKOUTS.find(one=>one.id===id).name,`${minutes(seconds)} min`,id])];
+    if(was.length)return make('div','card day-card',make('h3',null,name),make('ul','rows flat',was.map(([title,text])=>make('li',null,make('div','row',icon('check'),make('span','text',make('strong',null,title),make('small',null,text)))))),
+      away===0&&make('button',{type:'button',class:'quiet',onclick(){const {id}=WORKOUTS.find(({id})=>id==='after');open(id);}},icon('play'),'Étirements après la balade'));
+    const plain=away<0;
+    if(workoutId==='ride'){const next=suggest(log,level);return make('div','card day-card',make('h3',null,name),make('div','today-row',figure('spin',{small:true}),make('div',null,make('strong',null,'Balade'),make('p','note',say('Environ {0} et {1} de montée, à allure confortable.',km(next.distance),metres(next.climb))))),!plain&&make('button',{type:'button',class:'main-action',onclick:()=>onPlan(next.distance)},'Chercher cette balade'));}
+    if(workoutId==='rest')return make('div','card day-card',make('h3',null,name),make('div','today-row',make('span','nap',sleeper()),make('div',null,make('strong',null,'Repos'),make('p','note','Le repos fait partie de l’entraînement.'))),away===0&&make('button',{type:'button',class:'quiet',onclick:()=>open('mobility')},icon('play'),'Bouger quand même un peu'));
+    const one=WORKOUTS.find(({id})=>id===workoutId);
+    return make('div','card day-card',make('h3',null,name),make('div','today-row',figure(one.keys?.[0]??'march',{small:true}),make('div',null,make('strong',null,one.name),make('p','note',`${Math.round(one.minutes)} min, ${say(EFFORT[one.level])}. `,make('span',null,one.goal)))),make('button',{type:'button',class:plain?'quiet':'main-action',onclick:()=>open(one.id)},'Voir la séance'));
+  }
+  // One bar per week, the last one is this week.
+  function trend(log){
+    const weeks=weeksOf(log),most=Math.max(...weeks.map(({distance})=>distance),1);
+    return make('div','card',make('h3',null,'Vos huit dernières semaines'),make('ol','week',weeks.map(({date,distance},i)=>{const bar=make('i'),title=say('Semaine du {0} : {1}',date.toLocaleDateString(locale(),{day:'numeric',month:'long'}),km(distance));bar.style.height=Math.round(60*distance/most)+'px';
+      return make('li',{class:i===weeks.length-1?'now':null},make('span','sr',title),distance>0&&make('b',{'aria-hidden':'true'},num(distance/1000)),bar,make('span',{'aria-hidden':'true'},date.toLocaleDateString(locale(),{day:'numeric',month:'numeric'})));})),make('p','note','Kilomètres par semaine'));
+  }
+  function exercisesPart(){
+    const since=dayOf(Date.now(),-6),recent=new Set(workouts().filter(({date})=>date>=since).map(({id})=>id)),shown=WORKOUTS.filter(({group})=>kind==='all'||group===kind);
+    return [
+      quick('Type d’exercices',[['all','Tous'],...Object.entries(GROUPS)],kind,value=>{kind=value;draw().then(()=>turnTo(view,0));}),
+      ...Object.entries(GROUPS).filter(([name])=>shown.some(({group})=>group===name)).map(([name,title])=>make('div','section',kind==='all'&&make('h3',null,title),
+        make('ul','rows',shown.filter(({group})=>group===name).map(one=>make('li',null,make('button',{type:'button',class:'row',onclick:()=>open(one.id)},figure(one.keys?.[0]??(name==='trainer'?'spin':'march'),{small:true}),
+          make('span','text',make('strong',null,one.name),make('small',null,`${Math.round(one.minutes)} min, ${say(EFFORT[one.level])}`)),recent.has(one.id)&&make('span','tag','Faite'),icon('next'))))))),
+    ];
+  }
+  const tipsPart=()=>TIPS.map(([title,mark,list])=>make('div','section',make('h3',null,title),list.map(([name,text])=>make('details',null,make('summary',null,icon(mark),make('span',null,name)),make('div',null,make('p','note',text))))));
+  const open=id=>workout.open(WORKOUTS.find(one=>one.id===id));
   async function draw(){
     const mine=++turn,section=part;let log=[],lost=false;if(section==='week')try{log=(await all('log')).map(cleanLog).filter(Boolean).sort((a,b)=>a.date-b.date);}catch{lost=true;}
     if(mine!==turn)return;
-    const level=state.rider.level,now=new Date(),monday=new Date(now.getFullYear(),now.getMonth(),now.getDate()-(now.getDay()+6)%7);
-    const week=Array.from({length:7},(_,i)=>{const from=new Date(monday);from.setDate(from.getDate()+i);const to=new Date(from);to.setDate(to.getDate()+1);return log.filter(({date})=>date>=from&&date<to).reduce((sum,{distance})=>sum+distance,0);});
-    const total=week.reduce((a,b)=>a+b,0),most=Math.max(...week,1),next=suggest(log,level),names=['lu','ma','me','je','ve','sa','di'];
-    const shown=WORKOUTS.filter(one=>kit==='all'||one.kit===kit);
-    const rows=plan(level,days);
-    const PARTS={week:()=>[
-      lost&&make('p','note','L’appareil refuse de lire votre journal. Ces conseils ne tiennent compte que de votre niveau.'),
-      log.length>0&&make('div','card',make('h3',null,'Cette semaine'),make('p','reach',km(total)),make('ol',{class:'week','aria-label':'Distance par jour'},week.map((distance,i)=>{const bar=make('i');bar.style.height=Math.round(66*distance/most)+'px';return make('li',null,distance>0&&make('span',null,num(distance/1000)),bar,make('span',null,names[i]));}))),
-      make('div','card',make('h3',null,log.length?'Votre prochaine sortie':'Votre première sortie'),make('p','reach',`${km(next.distance)}, ${metres(next.climb)}`),make('p','note',next.text),make('button',{type:'button',class:'main-action',onclick:()=>onPlan(next.distance)},'Chercher cette balade')),
-      make('div','section',make('div','wanted',make('h3',null,'Jours actifs par semaine'),make('output',null,`${days} jour${days>1?'s':''}`)),make('input',{type:'range',min:1,max:7,value:days,'aria-label':'Jours actifs par semaine',onchange(){days=Number(this.value);write('days',days);draw();}}),
-        make('ul','rows',rows.map(({day,workoutId,text})=>{const workout=WORKOUTS.find(({id})=>id===workoutId),words=make('span','text',make('strong',null,workout?.name??(workoutId==='ride'?'Balade':'Repos')),make('small',null,workout?`${day}, ${Math.round(workout.minutes)} min`:workoutId==='ride'?`${day}. ${text}`:day));
-          return make('li',null,workout?make('button',{type:'button',class:'row',onclick:()=>open(workout)},icon('legs'),words,icon('next')):make('div','row',icon(workoutId==='ride'?'bike':'heart'),words));}))),
-    ],exercises:()=>[
-      make('div','section',make('h3',null,'Entraînements à la maison'),segments('Matériel',[['all','Tous'],['none',KIT.none],['trainer',KIT.trainer]],kit,value=>{kit=value;draw();}),
-        make('ul','rows',shown.map(workout=>make('li',null,make('button',{type:'button',class:'row',onclick:()=>open(workout)},make('span','text',make('strong',null,workout.name),make('small',null,`${Math.round(workout.minutes)} min, ${KIT[workout.kit]}${workout.level>level?', un cran au-dessus de votre niveau':''}`)),icon('next')))))),
-    ],tips:()=>[
-      make('div','section',make('h3',null,'Mieux rouler'),TIPS.map(([name,text])=>make('details',null,make('summary',null,name),make('div',null,make('p','note',text))))),
-    ]};
+    const wantedDays=read('days',3);if(Number.isInteger(wantedDays))days=Math.min(7,Math.max(1,wantedDays));
+    const PARTS={week:()=>weekPart(log,lost),exercises:exercisesPart,tips:tipsPart};
     steady(view,()=>view.replaceChildren(...[
       head('Progrès'),
-      segments('Rubrique',[['week','Ma semaine'],['exercises','Exercices'],['tips','Conseils']],part,value=>{const side=NAMES.indexOf(value)>NAMES.indexOf(part)?1:-1;part=value;draw().then(()=>turnTo(view,side));}),
+      segments('Rubrique',[['week','Ma semaine'],['exercises','Exercices'],['tips','Conseils']],part,value=>{const side=NAMES.indexOf(value)>NAMES.indexOf(part)?1:-1;part=value;draw().then(()=>{$('scroller').scrollTop=0;turnTo(view,side);});}),
       ...PARTS[part](),
       make('p','note','Ces conseils sont généraux. En cas de douleur, de maladie ou de longue pause, demandez l’avis d’un médecin avant de reprendre.'),
     ].filter(Boolean)));
-  }
-  function open(workout){
-    dialog.replaceChildren(make('div','head',make('h2',{id:'workout-title'},workout.name),iconButton('close','Fermer',()=>dialog.close())),
-      make('p',null,workout.goal),make('p','note',`${Math.round(workout.minutes)} minutes, ${KIT[workout.kit]}`),
-      make('button',{type:'button',class:'main-action',onclick:()=>run(workout)},icon('play'),'Commencer'),
-      make('ul','rows',workout.steps.map(({name,seconds,tip})=>make('li',null,make('div','row',make('span','text',make('strong',null,name),make('small',null,tip)),make('b',null,clock(seconds)))))),
-      make('p','note',make('a',{href:workout.source,target:'_blank',rel:'noopener noreferrer'},say('Source : {0}',new URL(workout.source).hostname.replace('www.','')))));
-    if(!dialog.open)dialog.showModal();
-    dialog.scrollTop=0;
-  }
-  const clock=seconds=>`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;
-  function run(workout){
-    let index=0,ends=0,left=workout.steps[0].seconds*1000,playing=false,timer=0,lock=null,attempt=0,shown={},past=0;
-    const title=make('h2',{id:'workout-title'},workout.name),time=make('p',{class:'timer',role:'timer'}),name=make('p',{'aria-live':'polite'}),tip=make('p','note'),next=make('p','note'),bar=make('i'),toggle=make('button',{type:'button',class:'main-action',onclick:()=>playing?pause():play()});
-    const total=workout.steps.reduce((sum,{seconds})=>sum+seconds,0);
-    const now=()=>playing?Math.max(0,ends-Date.now()):left;
-    function show(){
-      const step=workout.steps[index],rest=now();
-      // Five times a second: only what changed is written.
-      const second=Math.ceil(rest/1000);if(second!==shown.second)time.textContent=clock(shown.second=second);
-      if(index!==shown.index){
-        shown.index=index;if(name.textContent!==say(step.name))name.textContent=say(step.name);tip.textContent=say(step.tip);
-        next.textContent=workout.steps[index+1]?say('Ensuite : {0}',say(workout.steps[index+1].name)):say('Dernière étape');
-        past=workout.steps.slice(0,index).reduce((sum,{seconds})=>sum+seconds,0);
-      }
-      bar.style.transform=`scaleX(${(past+step.seconds-rest/1000)/total})`;
-      if(playing!==shown.playing){shown.playing=playing;toggle.replaceChildren(icon(playing?'pause':'play'),say(playing?'Pause':'Reprendre'));}
-    }
-    function move(by,quiet=false){
-      const over=playing?Math.min(0,ends-Date.now()):0;
-      index+=by;if(index>=workout.steps.length){finish();return;}
-      index=Math.max(0,index);left=workout.steps[index].seconds*1000;ends=Date.now()+left+(by>0?over:0);if(!quiet){buzz(200);show();}
-    }
-    // The clock counts on real time: a page left in the background catches up.
-    function tick(){const from=index;while(playing&&ends<=Date.now())move(1,true);if(playing){if(index!==from)buzz(200);show();}}
-    async function play(){const mine=++attempt;playing=true;ends=Date.now()+left;clearInterval(timer);timer=setInterval(tick,200);show();try{const held=await navigator.wakeLock?.request('screen');if(playing&&mine===attempt)lock=held;else held?.release();}catch{}}
-    function pause(){left=now();playing=false;clearInterval(timer);lock?.release().catch(()=>{});show();}
-    function finish(){playing=false;clearInterval(timer);lock?.release().catch(()=>{});dialog.replaceChildren(cat(),make('h2',{id:'workout-title'},'Bravo, c’est fait'),make('p',null,`${workout.name}, ${Math.round(workout.minutes)} minutes. Buvez un peu et laissez redescendre le souffle.`),make('button',{type:'button',class:'main-action',onclick:()=>dialog.close()},'Terminer'));dialog.querySelector('button').focus({preventScroll:true});burst(dialog);}
-    dialog.replaceChildren(make('div','head',title,iconButton('close','Arrêter',()=>dialog.close())),time,name,tip,make('div','progress',bar),next,toggle,make('div','pair',make('button',{type:'button',class:'quiet',onclick:()=>move(-1)},'Précédente'),make('button',{type:'button',class:'quiet',onclick:()=>move(1)},'Suivante')));
-    dialog.addEventListener('close',()=>{playing=false;clearInterval(timer);lock?.release().catch(()=>{});},{once:true});
-    play();toggle.focus({preventScroll:true});
   }
   return {draw};
 }

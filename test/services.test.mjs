@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {sortPlaces,turnsOf,profileFor,withoutSpurs,waysOf} from '../web/services.js';
+import {sortPlaces,turnsOf,profileFor,withoutSpurs,waysOf,stationsNear,closuresNear,Trouble} from '../web/services.js';
 const at=(label,origin,lat=46.9,lon=7.1)=>({attrs:{label,origin,lat,lon}});
 test('the town comes before the middle of its commune, without motorway exits',()=>{
   const list=sortPlaces([at('<b>Murten (FR)</b>','gg25'),at('<i>Sortie</i> <b>Murten</b> (FR) - Murten','gazetteer'),at('<i>Lieu</i> <b>Murten Morat</b> (FR) - Murten','gazetteer'),at('<b>Murten</b>','gazetteer',40)]);
@@ -45,4 +45,35 @@ test('each wish changes what is asked, with a stand-in from the service',()=>{
 test('roads with cars and field tracks are counted apart',()=>{
   const data={features:[{properties:{messages:[['Distance','WayTags'],['100','highway=tertiary surface=asphalt'],['50','highway=secondary cycleway:right=track'],['30','highway=track tracktype=grade1'],['20','highway=residential']]}}]};
   const {cars,field}=waysOf(data);assert.deepEqual([cars,field],[100,30]);
+});
+
+const box=url=>new URL(url).searchParams.get('geometry').split(',').map(Number);
+test('seven station requests cover long segments and the bends between cuts',async t=>{
+  const points=[{lon:7,lat:47,dist:0},{lon:7,lat:47.09,dist:10000},{lon:8,lat:47.09,dist:86000}];
+  const stops=[['Last',8.032,47.09],['Bend',6.968,47.09],['Middle',7.43,47.112],['Far',7.43,47.113]];
+  let calls=0;
+  t.mock.method(globalThis,'fetch',async url=>{
+    const [w,s,e,n]=box(url);calls++;
+    const results=stops.filter(([,x,y])=>x>=w&&x<=e&&y>=s&&y<=n).map(([name,x,y])=>({geometry:{coordinates:[x,y]},properties:{name,verkehrsmittel_fr:'Train'}}));
+    return Response.json({results});
+  });
+  const stations=await stationsNear({points,distance:86000});
+  assert.equal(calls,7);
+  assert.deepEqual(stations.map(s=>s.name),['Bend','Middle','Last']);
+});
+test('station requests tolerate a partial failure but report a total failure',async t=>{
+  let calls=0;
+  t.mock.method(globalThis,'fetch',async()=>++calls===2?Response.json({results:[]}):new Response('',{status:503}));
+  const route=lat=>({distance:1000,points:[{lon:7,lat,dist:0},{lon:7,lat:lat+.009,dist:1000}]});
+  assert.deepEqual(await stationsNear(route(46.8)),[]);
+  await assert.rejects(stationsNear(route(46.9)),Trouble);
+});
+test('a closure just outside the route box is still found',async t=>{
+  const points=[{lon:7,lat:47,dist:0},{lon:7,lat:47.01,dist:1112}];
+  t.mock.method(globalThis,'fetch',async url=>{
+    const [w,s,e,n]=box(url);
+    const results=w<=6.99882&&e>=7.00118&&s<=46.99919&&n>=47.01081?[{id:1,geometry:{coordinates:[7.0009,47.005]}}]:[];
+    return Response.json({results});
+  });
+  assert.equal((await closuresNear({points,distance:1112})).length,1);
 });

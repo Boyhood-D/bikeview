@@ -7,6 +7,13 @@ const rider={level:2,weight:75,luggage:3}
 const route={distance:20000,surfaces:{paved:1},points:Array.from({length:21},(_,i)=>({
   dist:i*1000,lat:47+i*.009,lon:7,ele:400+30*(i%2)}))}
 const estimate=(b={},hour={})=>battery(route,{...bike,...b},rider,{hours:[hour]})
+test('reusing a ride preserves the battery bounds without riding again',()=>{
+  for (const conditions of [{},{charge:.5,hours:[{time:0,temp:-12,wind:35,windFrom:0}]}]) {
+    const trip=ride(route,bike,rider,conditions),expected=battery(route,bike,rider,conditions)
+    const once={...route,get points(){assert.fail('ride repeated')}}
+    assert.deepEqual(battery(once,bike,rider,conditions,trip),expected)
+  }
+})
 test('rolling consumption and uncertainty',()=>{
   const b=estimate()
   assert.ok(b.likely/20>=6 && b.likely/20<=12)

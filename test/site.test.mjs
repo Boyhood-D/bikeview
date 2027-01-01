@@ -53,8 +53,8 @@ test('remote resources are documented and allowed by the relevant CSP directive'
       if(scheme==='http'&&['www.w3.org','www.topografix.com'].includes(host))continue; // XML namespaces
       assert.ok(sources.includes(host),host);
       // These modules present links to readers. CSP connect-src governs resource loads.
-      if(['settings.js','training.js','advice.js'].includes(name)&&
-        ['www.geo.admin.ch','schweizmobil.ch','github.com','www.openstreetmap.org','open-meteo.com','maplibre.org','www.bfu.ch','www.who.int','www.bosch-ebike.com','www.nhs.uk','firebase.google.com'].includes(host)&&!/\bfetch\s*\(/.test(code))continue;
+      if(['settings.js','training.js','progress.js','advice.js'].includes(name)&&
+        ['www.geo.admin.ch','schweizmobil.ch','github.com','www.openstreetmap.org','open-meteo.com','maplibre.org','www.bfu.ch','www.who.int','www.bosch-ebike.com','www.nhs.uk','www.bhf.org.uk','firebase.google.com'].includes(host)&&!/\bfetch\s*\(/.test(code))continue;
       assert.ok(connections.some(value=>value.split('/')[2]===host)&&scheme==='https',host);
     }
   }
@@ -89,12 +89,15 @@ test('worker stages only local files and retires old copies only on activation',
     keys:async()=>[old,'bikeview:https://example.org/other/:v1'],
     delete:key=>removed.push(key)
   };
-  runInNewContext(scripts['sw.js'],{self,caches,URL,crypto,TextEncoder,btoa,Request,Response,fetch:async()=>new Response(list)});
+  runInNewContext(scripts['sw.js'],{self,caches,URL,crypto,TextEncoder,btoa,Request,Response,fetch:async(url,options)=>{
+    assert.equal(url,home+'files.json');assert.equal(options.cache,'no-store');return new Response(list);
+  }});
   const fire=name=>new Promise(resolve=>events[name]({waitUntil:resolve}));
   await fire('install');
   assert.equal(batch.length,Object.keys(JSON.parse(list)).length);
   for(const request of batch){
     assert.ok(request.url.startsWith(home));
+    assert.equal(request.cache,'no-cache');
     assert.equal(request.integrity,'sha256-'+JSON.parse(list)[request.url.slice(home.length)]);
   }
   list='{}';

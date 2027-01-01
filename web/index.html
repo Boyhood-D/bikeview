@@ -15,7 +15,7 @@
 <link rel="preload" href="vendor/fredoka.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
 <link rel="stylesheet" href="app.css">
-<link rel="modulepreload" href="vendor/maplibre-gl.mjs"><link rel="modulepreload" href="account.js"><link rel="modulepreload" href="advice.js"><link rel="modulepreload" href="art.js"><link rel="modulepreload" href="bikes.js"><link rel="modulepreload" href="border-data.js"><link rel="modulepreload" href="border.js"><link rel="modulepreload" href="chart.js"><link rel="modulepreload" href="cloud.js"><link rel="modulepreload" href="dom.js"><link rel="modulepreload" href="energy.js"><link rel="modulepreload" href="follow.js"><link rel="modulepreload" href="help.js"><link rel="modulepreload" href="icons.js"><link rel="modulepreload" href="lang.js"><link rel="modulepreload" href="legend.js"><link rel="modulepreload" href="map.js"><link rel="modulepreload" href="mascot.js"><link rel="modulepreload" href="motion.js"><link rel="modulepreload" href="place.js"><link rel="modulepreload" href="plan.js"><link rel="modulepreload" href="profile.js"><link rel="modulepreload" href="progress.js"><link rel="modulepreload" href="rides.js"><link rel="modulepreload" href="route.js"><link rel="modulepreload" href="router.js"><link rel="modulepreload" href="services.js"><link rel="modulepreload" href="settings.js"><link rel="modulepreload" href="sheet.js"><link rel="modulepreload" href="store.js"><link rel="modulepreload" href="systems.js"><link rel="modulepreload" href="track.js"><link rel="modulepreload" href="training.js"><link rel="modulepreload" href="welcome.js">
+<link rel="modulepreload" href="vendor/maplibre-gl.mjs"><link rel="modulepreload" href="account.js"><link rel="modulepreload" href="figures.js"><link rel="modulepreload" href="layers.js"><link rel="modulepreload" href="workout.js"><link rel="modulepreload" href="advice.js"><link rel="modulepreload" href="art.js"><link rel="modulepreload" href="bikes.js"><link rel="modulepreload" href="border-data.js"><link rel="modulepreload" href="border.js"><link rel="modulepreload" href="chart.js"><link rel="modulepreload" href="cloud.js"><link rel="modulepreload" href="dom.js"><link rel="modulepreload" href="energy.js"><link rel="modulepreload" href="follow.js"><link rel="modulepreload" href="help.js"><link rel="modulepreload" href="icons.js"><link rel="modulepreload" href="lang.js"><link rel="modulepreload" href="legend.js"><link rel="modulepreload" href="map.js"><link rel="modulepreload" href="mascot.js"><link rel="modulepreload" href="motion.js"><link rel="modulepreload" href="place.js"><link rel="modulepreload" href="plan.js"><link rel="modulepreload" href="profile.js"><link rel="modulepreload" href="progress.js"><link rel="modulepreload" href="rides.js"><link rel="modulepreload" href="route.js"><link rel="modulepreload" href="router.js"><link rel="modulepreload" href="services.js"><link rel="modulepreload" href="settings.js"><link rel="modulepreload" href="sheet.js"><link rel="modulepreload" href="store.js"><link rel="modulepreload" href="systems.js"><link rel="modulepreload" href="track.js"><link rel="modulepreload" href="training.js"><link rel="modulepreload" href="welcome.js">
 <script src="theme.js"></script>
 <script type="module" src="app.js"></script>
 </head>
@@ -30,11 +30,10 @@
     <p><span><i>B</i></span><span><i>i</i></span><span><i>k</i></span><span><i>e</i></span><span><i>V</i></span><span><i>i</i></span><span><i>e</i></span><span><i>w</i></span><span class="swiss"><i><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="5" fill="#da291c"/><path d="M13 6h6v7h7v6h-7v7h-6v-7H6v-6h7z" fill="#fff"/></svg></i></span></p>
     <small>Switzerland</small>
   </div>
-  <p id="status" class="status" role="status" hidden></p>
   <div class="tools" role="group" aria-label="Commandes de la carte">
     <div class="cluster">
       <button id="locate" class="tool" aria-label="Aller à ma position" title="Aller à ma position"><svg class="glyph i-here" viewBox="0 0 256 256" aria-hidden="true"><path class="soft" d="M234.35,129,152,152,129,234.35a8,8,0,0,1-15.21.27l-65.28-176A8,8,0,0,1,58.63,48.46l176,65.28A8,8,0,0,1,234.35,129Z"/><path d="M237.33,106.21,61.41,41l-.16-.05A16,16,0,0,0,40.9,61.25a1,1,0,0,0,.05.16l65.26,175.92A15.77,15.77,0,0,0,121.28,248h.3a15.77,15.77,0,0,0,15-11.29l.06-.2,21.84-78,78-21.84.2-.06a16,16,0,0,0,.62-30.38ZM149.84,144.3a8,8,0,0,0-5.54,5.54L121.3,232l-.06-.17L56,56l175.82,65.22.16.06Z"/></svg></button>
-      <button id="cycling" class="tool" aria-pressed="false" aria-label="Itinéraires de La Suisse à vélo" title="Itinéraires de La Suisse à vélo"><svg class="glyph i-signs" viewBox="0 0 256 256" aria-hidden="true"><path class="soft" d="M240,112l-33.62,37.35a8,8,0,0,1-5.94,2.65H40a8,8,0,0,1-8-8V80a8,8,0,0,1,8-8H200.44a8,8,0,0,1,5.94,2.65Z"/><path d="M246,106.65,212.33,69.3A16,16,0,0,0,200.44,64H136V32a8,8,0,0,0-16,0V64H40A16,16,0,0,0,24,80v64a16,16,0,0,0,16,16h80v64a8,8,0,0,0,16,0V160h64.44a16,16,0,0,0,11.89-5.3L246,117.35A8,8,0,0,0,246,106.65ZM200.44,144H40V80H200.44l28.8,32Z"/></svg></button>
+      <button id="layers-open" class="tool" aria-haspopup="dialog" aria-label="Fond de carte" title="Fond de carte"><svg class="glyph i-layers" viewBox="0 0 256 256" aria-hidden="true"><path class="soft" d="M224,80l-96,56L32,80l96-56Z"/><path d="M230.91,172A8,8,0,0,1,228,182.91l-96,56a8,8,0,0,1-8.06,0l-96-56A8,8,0,0,1,36,169.09l92,53.65,92-53.65A8,8,0,0,1,230.91,172ZM220,121.09l-92,53.65L36,121.09A8,8,0,0,0,28,134.91l96,56a8,8,0,0,0,8.06,0l96-56A8,8,0,1,0,220,121.09ZM24,80a8,8,0,0,1,4-6.91l96-56a8,8,0,0,1,8.06,0l96,56a8,8,0,0,1,0,13.82l-96,56a8,8,0,0,1-8.06,0l-96-56A8,8,0,0,1,24,80Zm23.88,0L128,126.74,208.12,80,128,33.26Z"/></svg></button>
     </div>
     <div class="cluster zoom">
       <button id="zoom-in" class="tool" aria-label="Zoom avant"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -42,6 +41,7 @@
     </div>
   </div>
   <div id="legend" class="legend-box" hidden></div>
+  <p id="status" class="status" role="status" hidden></p>
   <p class="credits">© swisstopo, © OpenStreetMap</p>
   <div id="toast" class="toast"><span id="toast-text" role="status"></span><button id="toast-action" hidden></button></div>
   <section id="follow" class="follow" aria-label="Suivi de la balade" hidden></section>
@@ -69,6 +69,7 @@
   <dialog id="ask" class="dialog" aria-labelledby="ask-title"><form method="dialog"><h2 id="ask-title"></h2><p id="ask-text"></p><div class="pair"><button class="quiet" value="no">Annuler</button><button id="ask-yes" class="main-action" value="yes"></button></div></form></dialog>
   <dialog id="notice" class="dialog" aria-labelledby="notice-title"></dialog>
   <dialog id="welcome" class="welcome" aria-labelledby="welcome-title"></dialog>
+  <dialog id="layers" class="dialog layers" aria-labelledby="layers-title"></dialog>
   <dialog id="workout" class="dialog tall" aria-labelledby="workout-title"></dialog>
 </main>
 </body>

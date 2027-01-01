@@ -84,3 +84,5 @@ export function burst(holder){
 }
 // Light to dark, or a plan to a photo: one picture fades into the other.
 export function soften(change){if(calm()||!document.startViewTransition)change();else document.startViewTransition(change);}
+// What is shown in one place gives way to the next thing, softly.
+export function swapIn(holder,next,quiet=false){holder.replaceChildren(next);if(!calm()&&!document.hidden)next.animate([{opacity:0,transform:quiet?'none':'scale(.94)'},{opacity:1,transform:'none'}],{duration:320,easing:OUT});}

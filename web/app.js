@@ -10,6 +10,7 @@ import {createProgress} from './progress.js';
 import {createFollow} from './follow.js';
 import {createSettings} from './settings.js';
 import {createWelcome} from './welcome.js';
+import {createLayers} from './layers.js';
 import {legend,relegend} from './legend.js';
 import {place,find,opening} from './place.js';
 import {unblock,emergency} from './help.js';
@@ -52,22 +53,23 @@ pages={
   bikes:createBikes({onAdd:()=>welcome.start('bike'),onRides:()=>goTo('rides','ridden')}),
   rides:createRides({onOpen:ride=>pages.plan.openSaved(ride),onPlan:()=>goTo('plan')}),
   progress:createProgress({onPlan(distance){pages.plan.wish(distance);goTo('plan');}}),
-  settings:createSettings({onTrips:()=>pages.plan.again(),onErase:()=>location.reload(),onUnblock:unblock,onEmergency:emergency,onTour:()=>welcome.start('tour'),onLanguage:speak}),
+  settings:createSettings({onLayers:()=>layers.open(),onErase:()=>location.reload(),onUnblock:unblock,onEmergency:emergency,onTour:()=>welcome.start('tour'),onLanguage:speak}),
 };
 document.querySelector('.tabs').addEventListener('click',({target})=>{const next=target.closest('[data-tab]')?.dataset.tab;if(next){goTo(next);if(next==='settings')sheet.set('full');}});
 $('zoom-in').addEventListener('click',()=>map.zoom(1));$('zoom-out').addEventListener('click',()=>map.zoom(-1));
 $('locate').addEventListener('click',async({currentTarget:button})=>{if(follow.on){follow.centre();return;}button.classList.add('busy');await pages.plan.locate();button.classList.remove('busy');});
 // The blue dot, as soon as the position is known.
 addEventListener('placechange',()=>{if(!follow.on)map.me(place.last);if(tab==='settings')pages.settings.draw();});
-function overlay(on){settings.set('overlay',on?'on':'off');$('cycling').setAttribute('aria-pressed',String(on));map.overlay(on);}
-$('cycling').addEventListener('click',()=>{const on=settings.get('overlay')!=='on';overlay(on);toast(on?map.close?'Itinéraires de La Suisse à vélo affichés.':'Approchez la carte pour voir les itinéraires de La Suisse à vélo.':'Itinéraires officiels masqués.');});
-overlay(settings.get('overlay')==='on');addEventListener('localchange',()=>{const on=settings.get('overlay')==='on';if(on!==($('cycling').getAttribute('aria-pressed')==='true'))overlay(on);});
+let official=null;
+function overlay(on){official=on;if((settings.get('overlay')==='on')!==on)settings.set('overlay',on?'on':'off');map.overlay(on);}
+const layers=createLayers({onOverlay(on){overlay(on);if(on&&!map.close)toast('Approchez la carte pour voir les itinéraires de La Suisse à vélo.');}});
+overlay(settings.get('overlay')==='on');addEventListener('localchange',()=>{const on=settings.get('overlay')==='on';if(on!==official)overlay(on);});
 // Another language: the page is written again. During a ride it starts again, and the ride comes back at its place.
 async function speak(code){if(follow.on){if(!await follow.hold()){toast('L’appareil refuse de garder la balade en cours. La langue changera après.');return;}settings.set('lang',code);location.reload();return;}const before=settings.get('lang');settings.set('lang',code);try{await setLanguage(settings.language());}catch{settings.set('lang',before);toast('Cette langue n’a pas pu être chargée. Réessayez avec une connexion.');return;}if(!navigator.onLine)status('Hors ligne');pages.plan.again();if(tab==='bikes')pages.bikes.taken();else if(tab!=='plan')pages[tab].draw();relegend();if(sheet.stop()!=='side')sheet.set(sheet.stop());}
 // Something came from the account: what is on screen is written again, never under a ride or something typed.
 addEventListener('cloudtake',async()=>{
   const other=settings.language()!==language();if(other&&!follow.on){await setLanguage(settings.language()).catch(()=>{});relegend();}
-  if((settings.get('overlay')==='on')!==($('cycling').getAttribute('aria-pressed')==='true'))overlay(settings.get('overlay')==='on');
+  if((settings.get('overlay')==='on')!==official)overlay(settings.get('overlay')==='on');
   if(follow.on||document.activeElement?.matches('input,textarea,select'))return;
   if(tab==='plan'){if(other||!pages.plan.busy())pages.plan.again();}else if(tab==='bikes')pages.bikes.taken();else pages[tab].draw();
 });

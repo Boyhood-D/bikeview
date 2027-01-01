@@ -163,9 +163,9 @@ export function ride(route,bike,rider,{hours=[],start}={}) {
 
 const capacity=bike=>(bike.battery.wh+(bike.battery.extra??0))*bike.battery.health
 
-export function battery(route,bike,rider,conditions={}) {
+export function battery(route,bike,rider,conditions={},trip) {
   if (bike.kind==='muscle') return null
-  const {motorWh,legs,seconds}=ride(route,bike,rider,conditions)
+  const {motorWh,legs,seconds}=trip??ride(route,bike,rider,conditions)
   const likely=legs.reduce((sum,leg)=>sum+leg.extraWh,motorWh)
   const hours=conditions.hours??[]
   const end=+new Date(conditions.start??hours[0]?.time??0)+seconds*1000

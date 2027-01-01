@@ -7,6 +7,42 @@ const {merge,pack,unpack,cloud}=await import('../web/cloud.js');
 const side=(values={})=>({me:{name:'',bio:''},rider:{weight:70,level:1,luggage:3},bikes:[],chosen:null,plan:{},days:3,settings:{theme:'auto'},...values}),bike=(id,name='a')=>({id,name});
 
 test('without an account nothing is ready to leave',()=>{assert.equal(cloud.account,null);assert.equal(cloud.status,'off');});
+test('incremental sync retries a failed write and skips only pages already seen',async t=>{
+  const since='2026-01-01T00:00:00Z',changed={timestampValue:'2026-01-01T00:00:15Z'},queries=[],writes=[];
+  const data={bytesValue:btoa(JSON.stringify({id:'wrong',date:1,distance:4,seconds:2}))};
+  const docs=Array.from({length:21},(_,i)=>({name:'items/log_'+(100+i),updateTime:changed.timestampValue,
+    fields:{changed,kind:{stringValue:'log'},gone:{booleanValue:i===20},data}}));
+  kept.set('bikeview-account',JSON.stringify({uid:'u',email:'a@example.org',verified:true,refresh:'r'}));
+  kept.set('bikeview-link',JSON.stringify({uid:'u',ready:true,since}));
+  const {sync,cloud}=await import('../web/cloud.js?pull');
+  t.after(()=>{kept.clear();delete globalThis.window;delete globalThis.indexedDB;});
+  globalThis.window={bikeviewSettings:{get:()=>null}};
+  globalThis.indexedDB={open(){const request={};queueMicrotask(()=>request.onblocked());return request;}};
+  t.mock.method(globalThis,'fetch',async(url,{body})=>{
+    if(url.includes('securetoken'))return Response.json({id_token:'x.'+btoa(JSON.stringify({email_verified:true,exp:Date.now()/1000+3600}))+'.x',refresh_token:'r'});
+    if(!url.endsWith(':runQuery'))return Response.json(null);
+    const q=JSON.parse(body).structuredQuery;queries.push(q);
+    const start=q.startAt?docs.findIndex(d=>d.name===q.startAt.values[1].referenceValue)+1:0;
+    return Response.json(docs.slice(start,start+q.limit).map(d=>({document:q.select?{...d,fields:{changed}}:d})));
+  });
+  await sync();
+  assert.equal(cloud.fault,'STORAGE');
+  assert.equal(JSON.parse(kept.get('bikeview-link')).since,since);
+  globalThis.indexedDB.open=()=>{
+    const request={result:{transaction(){
+      const get={},change={objectStore:()=>({get:()=>get,getAll:()=>({result:[]}),delete:id=>writes.push(id)})};
+      queueMicrotask(()=>{get.onsuccess?.({target:{}});change.oncomplete();});return change;
+    }}};
+    queueMicrotask(()=>request.onsuccess());return request;
+  };
+  queries.length=0;await sync();
+  assert.equal(cloud.status,'ok');assert.deepEqual(writes,['120']);
+  assert.deepEqual(queries.map(q=>!!q.select),[true,true,false]);
+  assert.deepEqual(queries[2].startAt,{values:[changed,{referenceValue:docs[19].name}],before:false});
+  queries.length=0;await sync();
+  assert.deepEqual(queries.map(q=>q.select.fields),[[{fieldPath:'changed'}],[{fieldPath:'changed'}]]);
+  assert.ok(queries.every(q=>q.limit<=100));
+});
 test('a record survives the trip, whatever its size',async()=>{
   const value={name:'Grüezi 🚲',points:Array.from({length:5000},(_,i)=>[7+i/1e5,47,400,i])};
   const bytes=await pack(value);assert.ok(bytes.length<JSON.stringify(value).length/2);assert.deepEqual(await unpack(bytes),value);
@@ -36,4 +72,13 @@ test('two devices change different things of one bike: both changes stay',()=>{
   const bike={id:'b1',name:'Vélo',kind:'e25',type:'trekking',weight:24,factor:1,system:'other',drive:null,battery:{wh:500,model:null,health:1,extra:0},motor:'mid',mode:'tour'},set=one=>({me:{},rider:{},bikes:[one],chosen:'b1',plan:{},days:3,settings:{}});
   const [next]=merge(set(bike),set({...bike,weight:28,battery:{...bike.battery,health:.8}}),set({...bike,name:'Le rouge',battery:{...bike.battery,wh:600}})).bikes;
   assert.deepEqual([next.name,next.weight,next.battery.wh,next.battery.health],['Le rouge',28,600,.8]);
+});
+test('a version that knows no workouts takes none back',()=>{
+  const done=[{id:'legs',date:1e12,seconds:600}],old=side();delete old.done;
+  assert.equal(merge(side({done}),side({done}),old).done.length,1);
+});
+test('workouts done on two phones are joined, and one taken back stays away',()=>{
+  const one=(date,id='legs')=>({id,date,seconds:600}),base=side({done:[one(1e12),one(2e12)]});
+  assert.deepEqual(merge(base,side({done:[one(1e12),one(2e12),one(3e12)]}),side({done:[one(2e12),one(4e12)]})).done.map(({date})=>date),[2e12,3e12,4e12]);
+  assert.deepEqual(merge(null,side({done:[one(1e12)]}),side()).done.map(({date})=>date),[1e12]);
 });

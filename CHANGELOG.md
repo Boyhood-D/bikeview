@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.8.0 bêta · 2027-01-01
+
+A map from the air, a new Progrès page and a calmer ride screen.
+
+- **Fond de carte**, a new button on the map: plan or satellite photos of swisstopo, and the official routes of La Suisse à vélo. It works during a ride too.
+- **Progrès** is new: minutes of endurance and days of strength against the advice of the WHO and the NHS, a week to touch day by day, and the last eight weeks.
+- 20 workouts instead of a few, for the legs, the core, the neck, flexibility or a home trainer. The black cat shows each of the 28 movements. The guided session counts the time, rings softly, says when to change sides and adds itself to the week.
+- **The ride screen** keeps what matters: the next turn, what is left, the climb to come and the arrival time. The next station, a new route, the way back and the end of the ride are under **Options**.
+- After the phone was locked, old figures are hidden until your place is found. A track without directions says so before you leave.
+- **Planning**: the charge of the battery is set before the search, each loop can be saved without losing the others, and the three are compared in the same way. Storms and ice are never folded away, and no departure is proposed in a storm.
+- Simpler settings: each choice is in one place only.
+- Faster: a result takes far fewer calculations, the map no longer moves when you stand still, and the climb left is counted every 25 metres.
+- Safer: a GPS jump never adds distance, a failed write during the sync is tried again, photos already received are not downloaded twice, and stations are found along the whole route.
+
 ## 0.7.1 bêta · 2027-01-01
 
 - A new app icon: the same bicycle, simpler and bolder, green and dark on yellow.

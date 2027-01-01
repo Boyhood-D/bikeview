@@ -11,7 +11,7 @@
     const dark=settings.theme==='auto'?system.matches:settings.theme==='dark',was=root.dataset.theme;
     root.dataset.theme=dark?'dark':'light';
     root.dataset.motion=settings.motion==='reduced'||settings.motion==='auto'&&still.matches?'reduced':'full';
-    root.dataset.text=settings.text;root.dataset.zoom=settings.zoom;
+    root.dataset.base=settings.base;root.dataset.text=settings.text;root.dataset.zoom=settings.zoom;
     document.querySelector('meta[name=theme-color]').content=dark?'#0f1b16':'#dce8d8';
     if(was&&was!==root.dataset.theme)dispatchEvent(new Event('themechange'));
   }

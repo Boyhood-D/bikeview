@@ -14,23 +14,24 @@
 
 **BikeView Switzerland is a free planner for bike rides in Switzerland.** Ask for a loop or a way from A to B, see whether your battery will last in the weather of the day, and follow the route from your pocket. It runs in any modern browser, in French, German, Italian and English, with an optional account. BikeView is in beta.
 
-<p align="center"><img src="docs/readme/ride.jpg" width="280" alt="A loop from Bern with its slope, climb, time, battery and weather"> <img src="docs/readme/follow.jpg" width="280" alt="Following a ride, with another route, the way back and the emergency page at hand"></p>
+<p align="center"><img src="docs/readme/ride.jpg" width="260" alt="A loop from Bern with its slope, climb, time, battery and weather"> <img src="docs/readme/follow.jpg" width="260" alt="Following a ride: the next turn, what is left, the climb and the arrival time"> <img src="docs/readme/progress.jpg" width="260" alt="The week: minutes of endurance, days of strength and the plan of each day"></p>
 
 ## Highlights
 
 | Plan | Ride |
 | --- | --- |
-| Loops by distance or time, or a route with stops | The next three turns at a glance, phone in your pocket |
+| Loops by distance or time, or a route with stops | The next turn, what is left and your arrival time, phone in your pocket |
 | Calm roads, direct or away from traffic, and the surface you like | Your place on the line is found again when you look |
 | Slope and surface by colour and dash pattern | Another route or the way back at any time |
 | Battery range from your bike, your weight, the slope and the wind | Swiss emergency numbers with your coordinates |
-| MeteoSwiss forecast at the hour you pass, and the best moments to leave | Stations nearby and closures of official routes |
+| MeteoSwiss forecast at the hour you pass, and the best moments to leave | The next station ahead and closures of official routes |
+| Plan or satellite map, with the official cycling routes | Slope or surface on the line while you ride |
 
 | Your bike | Your rides |
 | --- | --- |
 | E-bikes at 25 or 45 km/h, or no motor | Save a ride, import or export a GPX track |
-| 48 Bosch drive versions, with their modes and batteries | Distance, climb and progress |
-| A range that learns from the battery you really used | Timed home workouts |
+| 48 Bosch drive versions, with their modes and batteries | A week to follow: minutes of endurance and days of strength |
+| A range that learns from the battery you really used | 20 guided workouts, each movement shown by the cat |
 
 **Optional account.** Sign up with an email address and your profile, bikes, photos, rides and settings are saved by themselves. Change phones, sign in, and everything is back. Delete the account and its copy whenever you want. See [what is kept and where](docs/PRIVACY.md#with-an-account).
 

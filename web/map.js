@@ -41,6 +41,12 @@ async function style(){
   for(const source of Object.values(copy.sources))if(source.type==='raster')source.bounds??=[5.14,45.4,11.47,48.23];
   // Around the photos, the colour of a forest seen from above.
   if(name==='satellite')for(const layer of copy.layers)if(layer.type==='background')layer.paint={'background-color':'#2c3a2c'};
+  // The photos on the edge have empty white parts: the same colour hides them, under the names.
+  if(name==='satellite'){
+    const [w,s,e,n]=[5.2,45.45,11.4,48.18],box=(a,b,c,d)=>[[a,b],[c,b],[c,d],[a,d],[a,b]];
+    copy.sources.frame={type:'geojson',data:{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[box(-20,30,40,60),box(w,s,e,n).reverse()]}}};
+    copy.layers.splice(copy.layers.findLastIndex(({type})=>type==='raster')+1,0,{id:'frame',type:'fill',source:'frame',paint:{'fill-color':'#2c3a2c','fill-antialias':false}});
+  }
   // Photos keep their colours at night.
   if(name==='plan'&&dark())for(const layer of copy.layers)if(layer.paint)layer.paint=Object.fromEntries(Object.entries(layer.paint).map(([name,value])=>[name,/color/.test(name)?night(value):value]));
   return copy;
@@ -73,7 +79,7 @@ export async function createMap({onPick,onMove,onTrouble}){
     map.addLayer({id:'cycling',type:'raster',source:'cycling',minzoom:8,layout:{visibility:overlay?'visible':'none'},paint:{'raster-opacity':['interpolate',['linear'],['zoom'],8,.35,11,.8]}});
     map.addSource('routes',{type:'geojson',data:shown.routes});map.addSource('empty',{type:'geojson',data:shown.empty});
     const line={'line-cap':'round','line-join':'round'},width=(a,b)=>['interpolate',['linear'],['zoom'],8,a,15,b];
-    map.addLayer({id:'others',type:'line',source:'routes',filter:['==',['get','main'],false],layout:line,paint:{'line-color':dark()?'#7f95a5':'#71889a','line-width':width(2.5,5),'line-opacity':.75}});
+    map.addLayer({id:'others',type:'line',source:'routes',filter:['==',['get','main'],false],layout:line,paint:{'line-color':base()==='satellite'?'#dfe9ee':dark()?'#7f95a5':'#71889a','line-width':width(2.5,5),'line-opacity':.8}});
     map.addLayer({id:'casing',type:'line',source:'routes',filter:['==',['get','main'],true],layout:line,paint:{'line-color':dark()?'#0b1014':'#ffffff','line-width':width(7,13)}});
     const tone=(...names)=>['all',['get','main'],['in',['get','tone'],['literal',names]]];
     map.addLayer({id:'route',type:'line',source:'routes',filter:['all',['get','main'],['!',['in',['get','tone'],['literal',['gravel','rough']]]]],layout:line,paint:{'line-color':colour(),'line-width':width(4,8)}});

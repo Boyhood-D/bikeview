@@ -1,4 +1,5 @@
 import {climb} from './route.js';
+import {cleanDone} from './training.js';
 import {DRIVES,BATTERIES,EXTRAS,driveOf,modesOf} from './systems.js';
 
 // Everything is first on the device: small things in localStorage, rides and photos in IndexedDB.
@@ -54,6 +55,8 @@ export const noteAll=known=>alter(KEPT,change=>{for(const kind of KEPT)change.ob
 // The ride under way becomes an entry of the log, in one step.
 // Another ride that started meanwhile is left alone.
 export const finish=entry=>alter(['log','trip'],change=>{const trips=change.objectStore('trip'),log=change.objectStore('log');log.getKey(entry.id).onsuccess=({target})=>{if(target.result===undefined)log.put(entry);};trips.get('now').onsuccess=({target})=>{if((target.result?.session??entry.id)===entry.id)trips.delete('now');};note(change,'log',entry.id);}).then(told);
+// A ride too short for the log is dropped, never the one another window started.
+export const dropTrip=session=>alter(['trip'],change=>{const trips=change.objectStore('trip');trips.get('now').onsuccess=({target})=>{if(target.result?.session===session)trips.delete('now');};});
 // A ride already in the log never comes back as one under way, whatever another window writes.
 export const holdTrip=trip=>alter(['log','trip'],change=>{change.objectStore('log').getKey(trip.session).onsuccess=({target})=>{if(target.result===undefined)change.objectStore('trip').put(trip);};});
 // Several records at once: all of them are kept, or none. What is already there stays as it is.
@@ -120,6 +123,10 @@ export const cleanRider=rider=>({weight:between(rider?.weight,30,200,70),level:M
 // Who the rider is, in their own words. Empty unless they want it.
 const line=(value,limit)=>typeof value==='string'?value.replace(/\s+/g,' ').trim().slice(0,limit):'';
 export const cleanMe=me=>({name:line(me?.name,30),bio:line(me?.bio,160)});
+
+// The workouts that were done. Read again each time: another window may have added one.
+export const workouts=()=>cleanDone(read('done',[]));
+export function keepWorkouts(list){const kept=write('done',cleanDone(list));told();return kept;}
 
 // Twenty bikes can be added by hand. Two phones that meet in one account may hold more: none is thrown away.
 export const ROOM=200;
