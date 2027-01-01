@@ -17,7 +17,7 @@ test('each French key occurs once with three complete translations',()=>{
       assert.doesNotMatch(text,/[ßẞ']/);
       assert.deepEqual(placeholders(text),placeholders(row[0]),text);
     }
-    if(['Balade','Mes balades','Progresser','Mon vélo'].includes(row[0])){
+    if(['Balade','Mes balades','Progresser','Profil'].includes(row[0])){
       for(const text of row)assert.ok(text.length<=12,text);
     }
   }

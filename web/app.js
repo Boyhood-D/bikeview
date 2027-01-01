@@ -37,7 +37,7 @@ function goTo(next,id){
   if(next!=='settings')before=next;
   const change=()=>{
     for(const view of document.querySelectorAll('.view:not(.gone)'))view.hidden=view!==to;
-    if(next==='bikes')pages.bikes.home(id);else if(next==='settings')pages.settings.home();else if(next!=='plan')pages[next].draw();else pages.plan.refresh();
+    if(next==='bikes')pages.bikes.home(id);else if(next==='settings')pages.settings.home();else if(next!=='plan')pages[next].draw(id);else pages.plan.refresh();
     pages.plan.paint();document.querySelector('.app').classList.toggle('planning',next==='plan');
   };
   tab=next;
@@ -50,7 +50,7 @@ follow=createFollow({map,sheet,onEnd(){pages.plan.back();if(!pages.plan.busy())l
 const welcome=createWelcome({onDone(mode,id){pages.plan.again();if(mode==='bike')pages.bikes.show(id);}});
 pages={
   plan:createPlan({map,sheet,goTo,onWelcome:()=>welcome.start(read('notice',0)?'bike':'first'),onSaved(){},onUnblock:unblock,onFollow:trip=>follow.start(trip)}),
-  bikes:createBikes({onAdd:()=>welcome.start('bike')}),
+  bikes:createBikes({onAdd:()=>welcome.start('bike'),onRides:()=>goTo('rides','ridden')}),
   rides:createRides({onOpen:ride=>pages.plan.openSaved(ride),onPlan:()=>goTo('plan')}),
   progress:createProgress({onPlan(distance){pages.plan.wish(distance);goTo('plan');}}),
   settings:createSettings({onClose:()=>goTo(before),onErase:()=>location.reload(),onUnblock:unblock,onEmergency:emergency,onTour:()=>welcome.start('tour'),onLanguage:speak}),

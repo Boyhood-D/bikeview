@@ -1,15 +1,14 @@
-// The bikes and their rider.
+// The page of the rider and of each bike.
 import {$,make,named,icon,segments,toggle,head,iconButton,field,fold,toast,ask,num} from './dom.js';
 import {swap} from './motion.js';
 import {say} from './lang.js';
 import {WEIGHTS} from './welcome.js';
-import {state,cleanBike,cleanRider,get,put,remove} from './store.js';
+import {state,cleanBike,get,put,remove} from './store.js';
+import {createProfile,ME,KIND,TYPE} from './profile.js';
 import {reach} from './energy.js';
 import {BATTERIES,DRIVES,driveOf,drivesBySystem,modesOf,modeName,modeText} from './systems.js';
 
-const KIND={muscle:'Musculaire',e25:'25 km/h',e45:'45 km/h'},TYPE={trekking:'Trekking',city:'Ville',road:'Route',gravel:'Gravel',mtb:'VTT',cargo:'Cargo'},MOTOR={mid:'Pédalier',rear:'Roue arrière',front:'Roue avant'};
-const LEVELS=[[1,'Découverte'],[2,'Régulier'],[3,'Sportif'],[4,'Confirmé']];
-const LEVEL_TEXT=['Je roule de temps en temps, à mon rythme.','Je roule souvent, une à deux heures sans souci.','Je m’entraîne et les montées ne me font pas peur.','Longues distances et cols, toute l’année.'];
+const MOTOR={mid:'Pédalier',rear:'Roue arrière',front:'Roue avant'};
 
 // A photo is drawn again at a modest size: lighter, and without the place where it was taken.
 async function shrink(file){
@@ -20,32 +19,35 @@ async function shrink(file){
   return new Promise((done,fail)=>canvas.toBlob(blob=>blob?done(blob):fail(Error('No picture')),'image/jpeg',.82));
 }
 
-export function createBikes({onAdd}){
-  const view=$('view-bikes');let edited=null,urls=[],turn=0;
+export function createBikes({onAdd,onRides}){
+  const view=$('view-bikes');let edited=null,urls=[];
   const clear=()=>{for(const url of urls)URL.revokeObjectURL(url);urls=[];};
   async function photo(id,holder,className){
     try{const found=await get('photos',id);if(!found?.blob||!holder.isConnected)return false;const url=URL.createObjectURL(found.blob);urls.push(url);holder.replaceWith(make('img',{src:url,alt:'',class:className}));return true;}catch{return false;}
   }
-  const keep=()=>{if(!state.save())toast('L’appareil refuse d’enregistrer. Vos changements seront perdus à la fermeture.');};
+  const keep=(kept=state.save())=>{if(!kept)toast('L’appareil refuse d’enregistrer. Vos changements seront perdus à la fermeture.');};
   function add(){
     if(state.bikes.length>=20){toast('Vingt vélos au maximum.');return;}
     onAdd();
   }
-  function list(){
-    clear();
-    const rider=state.rider,current=LEVEL_TEXT[rider.level-1],words=make('p','note',current);
-    const amount=(name,label,min,max,unit)=>field(label,make('input',{type:'number',inputmode:'decimal',min,max,value:rider[name],onchange(){state.rider=cleanRider({...state.rider,[name]:this.value});this.value=state.rider[name];keep();}}),unit);
-    view.replaceChildren(head('Mes vélos',iconButton('plus','Ajouter un vélo',add)),
-      state.bikes.length?make('ul','rows',state.bikes.map(bike=>{
-        const spot=icon('bike'),item=make('li',null,make('button',{type:'button',class:'row',onclick(){state.chosen=bike.id;keep();swap(view,()=>{edited=bike.id;draw();});}},spot,make('span','text',make('strong',null,named(bike.name)),make('small',null,`${TYPE[bike.type]}, ${KIND[bike.kind]}${bike.drive&&bike.drive!=='unknown'?`, ${driveOf(bike).name}`:''}${bike.battery?`, ${num(bike.battery.wh)} Wh`:''}`)),state.bike===bike?make('span',{class:'note'},'Utilisé'):null,icon('next')));
-        queueMicrotask(()=>photo(bike.id,spot,'thumb'));return item;
-      })):make('button',{type:'button',class:'main-action',onclick:add},icon('plus'),'Ajouter mon vélo'),
-      make('div','section',make('h3',null,'Mon niveau'),segments('Mon niveau',LEVELS,rider.level,value=>{state.rider=cleanRider({...state.rider,level:value});words.textContent=say(LEVEL_TEXT[value-1]);keep();}),words),
-      make('div','pair',amount('weight','Mon poids',30,200,'En kg, avec les habits'),amount('luggage','Bagages',0,60,'En kg, siège enfant compris')),
-      make('p','note','Le poids sert seulement au calcul du temps et de la batterie. Il reste sur votre appareil.'));
+  // The button that picks a photo, and the one that takes it away once there is one.
+  function chooser(id,again){
+    // One change at a time: a slow photo never comes back over a newer one.
+    const lock=on=>{for(const button of actions.children)button.disabled=on;},shown=()=>{if(edited===id)again();else if(edited===null)draw();};
+    const input=make('input',{type:'file',accept:'image/*',hidden:true,async onchange(){
+      const file=this.files[0];if(!file)return;lock(true);
+      try{await put('photos',{id,blob:await shrink(file)});shown();toast('Photo enregistrée sur votre appareil.');}
+      catch{toast('Cette photo n’a pas pu être enregistrée. Essayez-en une autre.');}
+      this.value='';lock(false);
+    }});
+    const actions=make('div','photo-actions',make('button',{type:'button',onclick:()=>input.click()},icon('camera'),'Photo'));
+    get('photos',id).then(found=>{if(found?.blob&&actions.isConnected)actions.prepend(make('button',{type:'button',disabled:actions.firstChild.disabled,async onclick(){lock(true);try{await remove('photos',id);shown();}catch{toast('La suppression a échoué.');}lock(false);}},icon('trash'),'Retirer'));}).catch(()=>{});
+    return [actions,input];
   }
+  const open=(id,side=1)=>swap(view,()=>{edited=id;draw();},{side});
+  const profile=createProfile({view,photo,chooser:id=>chooser(id,draw),open,keep,add,onRides});
   function edit(bike){
-    clear();const mine=++turn;
+    clear();
     const change=(values,again=false)=>{
       const at=state.bikes.findIndex(({id})=>id===bike.id);if(at<0)return;
       bike=state.bikes[at]=cleanBike({...bike,...values});keep();again?edit(bike):tell();
@@ -55,13 +57,7 @@ export function createBikes({onAdd}){
       range.replaceChildren(...far?[make('h3',null,'Autonomie estimée'),make('p','reach',`${Math.round(far.low)} à ${Math.round(far.high)} km`),make('p','note',say('En mode {0}, à 15 °C, avec 10 m de montée par km. Chaque balade a son propre calcul.',modeName(bike.mode)),Math.abs(bike.factor-1)>.02&&' '+say('Ajustée selon vos sorties.'))]:[]);range.hidden=!far;
     };
     const range=make('div','card'),numeric=(label,value,min,max,unit,save)=>field(label,make('input',{type:'number',inputmode:'decimal',min,max,value,onchange(){save(this);}}),unit);
-    const spot=icon('bike'),input=make('input',{type:'file',accept:'image/*',hidden:true,async onchange(){
-      const file=this.files[0];if(!file)return;
-      try{await put('photos',{id:bike.id,blob:await shrink(file)});edit(bike);toast('Photo enregistrée sur votre appareil.');}
-      catch{toast('Cette photo n’a pas pu être enregistrée. Essayez-en une autre.');}
-      this.value='';
-    }});
-    const actions=make('div','photo-actions',make('button',{type:'button',onclick:()=>input.click()},icon('camera'),'Photo'));
+    const spot=icon('bike'),[actions,input]=chooser(bike.id,()=>edit(bike));
     const more=view.querySelector('[data-name=more]')?.open;
     const erase=make('button',{type:'button',class:'quiet danger',async onclick(){
         if(!await ask('Supprimer ce vélo ?',say('{0} et sa photo seront effacés de cet appareil.',bike.name),'Supprimer'))return;
@@ -70,7 +66,7 @@ export function createBikes({onAdd}){
       }},icon('trash'),'Supprimer ce vélo');
     const electric=bike.kind!=='muscle',bosch=electric&&bike.system==='bosch',told=make('p','note',modeText(bike.mode));
     view.replaceChildren(...[
-      head(named(bike.name),iconButton('back','Retour aux vélos',()=>swap(view,()=>{edited=null;draw();},{side:-1}))),
+      head(named(bike.name),iconButton('back','Retour au profil',()=>open(null,-1))),
       make('div','photo',spot,actions),input,range,
       field('Nom',make('input',{type:'text',maxlength:40,value:bike.name,onchange(){change({name:this.value});this.value=bike.name;view.querySelector('.head h2').textContent=bike.name;}})),
       make('div','section',make('h3',null,'Moteur'),segments('Assistance',Object.entries(KIND),bike.kind,kind=>change({kind,weight:WEIGHTS[kind]},true))),
@@ -94,8 +90,8 @@ export function createBikes({onAdd}){
       erase,
     ].filter(Boolean));
     tell();
-    photo(bike.id,spot).then(found=>{if(found&&mine===turn)actions.prepend(make('button',{type:'button',onclick:async()=>{await remove('photos',bike.id).catch(()=>{});edit(bike);}},icon('trash'),'Retirer'));});
+    photo(bike.id,spot);
   }
-  function draw(){const bike=state.bikes.find(({id})=>id===edited);bike?edit(bike):list();}
+  function draw(){const bike=state.bikes.find(({id})=>id===edited);clear();edited===ME?profile.edit():bike?edit(bike):profile.home();}
   return {draw,show(id){if(!$('view-bikes').hidden)swap(view,()=>{edited=id;draw();});},home(id=null){edited=id;draw();}};
 }

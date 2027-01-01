@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 bêta · 2027-01-01
+
+- **Mon vélo** becomes **Profil**: an optional photo, name and short text, your total distance, climb, rides and longest ride, and your latest rides.
+- Your bikes are on the same page, with the distance ridden on each and a clear button to add another.
+- The profile stays on the device: no account, nothing shared. Its text is part of the backup.
+
 ## 0.3.4 bêta · 2027-01-01
 
 - On phones, the app draws the date and time box itself, so it always fits its card. The wheel stays open while you choose.

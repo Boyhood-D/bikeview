@@ -4,7 +4,7 @@ BikeView has no account, advertising or audience analytics. It stores your recor
 
 ## On this device
 
-- Local storage holds preferences, rider and bike settings. IndexedDB holds photos, saved rides and the ride log. Cache Storage holds the app files.
+- Local storage holds preferences, the optional name and text of your profile, rider and bike settings. IndexedDB holds photos of you and your bikes, saved rides and the ride log. Cache Storage holds the app files.
 - Photo resizing, GPX parsing, battery calculations and route matching run locally. BikeView does not upload your backup, photos, weight or ride log.
 - The five places chosen last are kept in local storage to suggest them again. They can include your home. **Tout effacer** removes them.
 - Location access is optional. You can search or tap the map instead. Once allowed, the position is read each time the app opens, to fill in the start and centre the map. Following a ride uses a position watch until stopped. During a ride, its route and your last position on it are kept on the device so it can resume, and are deleted when you finish. The map can request new tiles as you move. Optional spoken turns use the browser's voice service, which may process text remotely.
@@ -27,6 +27,6 @@ For a sensitive trip, choose a public meeting point and review exports before sh
 
 ## Keep or erase a copy
 
-In **Réglages → Mes données**, **Créer une copie** downloads a JSON file with bike and rider data, rides and the log. Photos are excluded. Keep the file private. **Restaurer** reads it locally and adds what is missing. Rides and bikes already on the device stay as they are.
+In **Réglages → Mes données**, **Créer une copie** downloads a JSON file with your profile, bike and rider data, rides and the log. Photos are excluded. Keep the file private. **Restaurer** reads it locally and adds what is missing. Rides and bikes already on the device stay as they are.
 
 **Tout effacer** removes BikeView records and preferences. To remove the app cache and permissions too, clear the site's data and reset location access in the browser. This may affect other apps on the same origin. Downloads, shared copies and provider logs are separate. Storage limits, private browsing and browser cleanup can remove local data.

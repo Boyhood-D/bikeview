@@ -1,12 +1,12 @@
 // Settings: one short list, and a page for each subject.
 import {$,make,icon,segments,toggle,opener,head,iconButton,toast,ask,download} from './dom.js';
-import {state,read,erase,all,add,cleanBike,cleanRider,cleanRide,cleanLog} from './store.js';
+import {state,read,erase,all,add,cleanBike,cleanMe,cleanRider,cleanRide,cleanLog} from './store.js';
 import {bicycle} from './art.js';
 import {swap} from './motion.js';
 import {place,find,device} from './place.js';
 import {language} from './lang.js';
 
-export const VERSION='0.3.4';
+export const VERSION='0.4.0';
 const SOURCES=[['swisstopo, geo.admin.ch','Carte, frontière, recherche de lieux, gares','https://www.geo.admin.ch/fr/conditions-utilisation-geoservices'],['SuisseMobile et OFROU','Itinéraires officiels et fermetures','https://schweizmobil.ch/fr/la-suisse-a-velo'],['Valhalla','Calcul des itinéraires, serveur de FOSSGIS, code libre (MIT)','https://github.com/valhalla/valhalla'],['BRouter','Itinéraires de secours, code libre (MIT)','https://github.com/abrensch/brouter'],['OpenStreetMap','Routes et chemins, licence ODbL','https://www.openstreetmap.org/copyright'],['Corriger la carte','Signaler une route fausse à OpenStreetMap','https://www.openstreetmap.org/fixthemap'],['Open-Meteo','Prévisions, licence CC BY 4.0','https://open-meteo.com/'],['Bosch eBike Systems','Moteurs, batteries et niveaux d’aide','https://www.bosch-ebike.com/en/products/riding-modes/bes2'],['MapLibre GL JS','Affichage de la carte, licence BSD','https://maplibre.org/'],['Fredoka','Police de l’app, licence OFL','https://github.com/hafontia/Fredoka-One'],['BPA','Règles et sécurité','https://www.bfu.ch/fr/conseils/faire-du-velo']];
 
 const TONGUES={fr:'Français',de:'Deutsch',it:'Italiano',en:'English'};
@@ -28,7 +28,8 @@ export function createSettings({onClose,onErase,onTour,onLanguage,onUnblock,onEm
       // The bike made for someone who skipped the questions gives way to the real ones.
       if(untouched&&room.length)state.bikes=[];
       state.bikes.push(...room);if(fresh&&copy.rider)state.rider=cleanRider(copy.rider);
-      if(!state.save())throw Error('Storage refused');
+      const me=cleanMe(copy.me);state.me={name:state.me.name||me.name,bio:state.me.bio||me.bio};
+      if(![state.save(),state.keepMe()].every(Boolean))throw Error('Storage refused');
       const lost=sent-rides.length-log.length,left=extra.length-room.length;
       toast([`Copie restaurée. Balades ajoutées : ${added}. Vélos ajoutés : ${room.length}.`,known&&`Déjà présentes et gardées telles quelles : ${known}.`,lost&&`Ignorées, car illisibles, en double ou en trop : ${lost}.`,left&&`Vélos en trop, 20 au maximum : ${left}.`].filter(Boolean).join(' '));
     }catch{toast('L’appareil a refusé d’enregistrer la copie.');}
@@ -59,12 +60,12 @@ export function createSettings({onClose,onErase,onTour,onLanguage,onUnblock,onEm
       group(turn('opening','Animation d’ouverture'),turn('motion','Réduire les animations','reduced','auto'))],
     ride:()=>[back('Pendant la balade'),group(turn('awake','Garder l’écran allumé','on','off','Pour un téléphone fixé au guidon'),turn('voice','Dire les virages à voix haute','on','off','Seulement avec l’écran allumé')),
       ...words('En poche, l’écran s’éteint et l’app s’arrête avec lui. Votre place est retrouvée dès que vous ressortez le téléphone.')],
-    data:()=>[back('Mes données'),group(make('button',{type:'button',class:'row',async onclick(){try{download('bikeview-copie.json','application/json',JSON.stringify({app:'bikeview',version:1,bikes:state.bikes,rider:state.rider,rides:await all('rides'),log:await all('log')}));toast('Copie créée, sans les photos.');}catch{toast('La copie a échoué.');}}},icon('save'),make('span','text',make('strong',null,'Créer une copie'),make('small',null,'Vélos, balades et journal, sans les photos'))),
+    data:()=>[back('Mes données'),group(make('button',{type:'button',class:'row',async onclick(){try{download('bikeview-copie.json','application/json',JSON.stringify({app:'bikeview',version:1,bikes:state.bikes,rider:state.rider,me:state.me,rides:await all('rides'),log:await all('log')}));toast('Copie créée, sans les photos.');}catch{toast('La copie a échoué.');}}},icon('save'),make('span','text',make('strong',null,'Créer une copie'),make('small',null,'Profil, vélos, balades et journal, sans les photos'))),
         make('button',{type:'button',class:'row',onclick:()=>input.click()},icon('folder'),make('span','text',make('strong',null,'Restaurer une copie'),make('small',null,'Ce qui existe déjà est gardé')))),input,
       ...words('Tout est seulement sur cet appareil. Le navigateur peut l’effacer si vous videz ses données : gardez une copie.'),
-      group(make('button',{type:'button',class:'row danger',async onclick(){if(!await ask('Tout effacer ?','Vélos, photos, balades et réglages seront effacés de cet appareil. C’est définitif.','Tout effacer'))return;try{await erase();onErase();}catch{toast('L’effacement a échoué.');}}},icon('trash'),make('strong',null,'Tout effacer')))],
+      group(make('button',{type:'button',class:'row danger',async onclick(){if(!await ask('Tout effacer ?','Profil, vélos, photos, balades et réglages seront effacés de cet appareil. C’est définitif.','Tout effacer'))return;try{await erase();onErase();}catch{toast('L’effacement a échoué.');}}},icon('trash'),make('strong',null,'Tout effacer')))],
     privacy:()=>[back('Confidentialité'),make('h3',null,'Votre position'),...words('Elle est lue à l’ouverture pour placer le départ, puis pendant la balade. Vous pouvez la refuser. La carte affichée autour de vous révèle votre zone à geo.admin.ch, dès l’ouverture. Un trajet calculé depuis « Ma position » envoie ce point à brouter.de, et arrondi à 100 mètres environ à geo.admin.ch pour le nom du lieu.'),
-      make('h3',null,'Ce qui reste ici'),...words('Vos vélos, votre poids, vos photos, vos balades et vos derniers lieux. Il n’y a ni compte, ni publicité, ni mesure d’audience.'),
+      make('h3',null,'Ce qui reste ici'),...words('Votre prénom, votre texte, vos vélos, votre poids, vos photos, vos balades et vos derniers lieux. Il n’y a ni compte, ni publicité, ni mesure d’audience.'),
       make('h3',null,'Pour calculer une balade'),...words('Les points que vous placez et vos préférences de route vont au serveur d’itinéraires de l’association FOSSGIS, en Allemagne, qui garde des journaux. S’il ne répond pas ou près de la frontière, ils vont à brouter.de, en Allemagne aussi, qui garde ses journaux environ deux semaines.'),
       make('h3',null,'Pour la carte et les lieux'),...words('Les lieux cherchés, les points touchés et la zone affichée vont à geo.admin.ch, le service de la Confédération. Ouvrir une balade y envoie aussi sa zone, pour trouver les gares et les fermetures.'),
       make('h3',null,'Pour la voix'),...words('Les virages dits à voix haute utilisent la voix du navigateur, qui peut traiter le texte en ligne.'),

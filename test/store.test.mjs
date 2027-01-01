@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.localStorage={getItem:()=>null,setItem(){}};globalThis.dispatchEvent=()=>true;
-const {cleanRide,cleanLog,cleanBike}=await import('../web/store.js');
+const {cleanRide,cleanLog,cleanBike,cleanMe}=await import('../web/store.js');
 const {fromGpx}=await import('../web/route.js');
 const points=[{lon:7,lat:47,ele:400,dist:0},{lon:7.01,lat:47,ele:500,dist:760}],ride=(route={},rest={})=>({id:'a',name:'Lac',date:1,route:{points,...route},...rest});
 
@@ -29,4 +29,9 @@ test('GPX: tracks before routes, separate tracks refused, heights told',()=>{
 test('grounds are kept in order, and an older ride says it does not know',()=>{
   assert.deepEqual(cleanRide(ride()).route.grounds,[{to:760,kind:'unknown'}]);
   assert.deepEqual(cleanRide(ride({grounds:[{to:300,kind:'paved'},{to:200,kind:'gravel'},{to:500,kind:'lava'},null,{to:9e9,kind:'rough'}]})).route.grounds,[{to:300,kind:'paved'},{to:760,kind:'rough'}]);
+});
+test('the profile is short, on one line, and empty when nothing is known',()=>{
+  for(const bad of [null,undefined,5,{},{name:{},bio:[1]}])assert.deepEqual(cleanMe(bad),{name:'',bio:''});
+  const me=cleanMe({name:'  Lina\n B ',bio:'x'.repeat(400),extra:1});
+  assert.equal(me.name,'Lina B');assert.equal(me.bio.length,160);assert.deepEqual(Object.keys(me),['name','bio']);
 });

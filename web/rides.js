@@ -20,7 +20,8 @@ export function createRides({onOpen,onPlan}){
       await put('rides',entry);part='saved';await draw();toast(points.heights?'Balade importée.':'Balade importée, mais sans altitudes : la montée et la batterie ne seront pas calculées.');
     }catch(error){if(error.message==='Tracés séparés'){toast('Ce fichier contient plusieurs tracés séparés. Importez-les un par un.');return;}toast('Ce fichier GPX n’est pas lisible ou est loin de la Suisse.');}
   }});
-  async function draw(){
+  async function draw(wanted){
+    if(wanted==='ridden')part=wanted;
     let rides=[],log=[];
     try{[rides,log]=await Promise.all([all('rides'),all('log')]);}catch{view.replaceChildren(head('Mes balades'),make('p','note','L’appareil refuse l’accès aux balades enregistrées. La navigation privée peut en être la cause.'));return;}
     rides=rides.map(cleanRide).filter(Boolean).sort((a,b)=>b.date-a.date);log=log.map(cleanLog).filter(Boolean).sort((a,b)=>b.date-a.date);

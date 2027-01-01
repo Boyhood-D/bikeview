@@ -96,7 +96,7 @@ export function createWelcome({onDone}){
     if(draft.kept)keepBike();
     else if(!state.bikes.length){
       keepBike();if(!Object.keys(draft.asked).length)write('skipped',JSON.stringify([state.bikes,state.rider]));
-      if(draft.asked.kind)toast('Réponses gardées. Complétez-les dans « Mon vélo ».');}
+      if(draft.asked.kind)toast('Réponses gardées. Complétez-les dans « Profil ».');}
     at=steps().length-1;show(1);
   }
   function options(question){

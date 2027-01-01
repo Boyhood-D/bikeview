@@ -16,7 +16,7 @@
 - **Your range, your way** — Count the weather or only the bike, and set the charge you leave with. See the best moments to leave.
 - **Mes balades** — Save a ride, import a GPX track or export one to take along.
 - **Progresser** — Log rides and try timed home workouts.
-- **Mon vélo** — Save regular bikes and 25 or 45 km/h e-bikes. Choose from 48 Bosch drive versions, riding modes and batteries, including PowerMore 250.
+- **Profil** — Add a name, a few words and a photo if you like, and see your distance, climb and latest rides. Nothing is shared and there is no account. Save regular bikes and 25 or 45 km/h e-bikes. Choose from 48 Bosch drive versions, riding modes and batteries, including PowerMore 250.
 - **In your pocket** — Look at the route, put the phone away, take it out again. BikeView finds your place on the line and shows the next three turns. Ask for another route or the way back at any time, and find the Swiss emergency numbers with your coordinates.
 
 ## Get started

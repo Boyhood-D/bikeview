@@ -98,11 +98,18 @@ export function cleanLog(ride){
 }
 export const cleanRider=rider=>({weight:between(rider?.weight,30,200,70),level:Math.round(between(rider?.level,1,4,1)),luggage:between(rider?.luggage,0,60,3)});
 
+// Who the rider is, in their own words. Empty unless they want it.
+const line=(value,limit)=>typeof value==='string'?value.replace(/\s+/g,' ').trim().slice(0,limit):'';
+export const cleanMe=me=>({name:line(me?.name,30),bio:line(me?.bio,160)});
+
 export const state={
   bikes:[].concat(read('bikes',[])).slice(0,20).map(cleanBike),
   rider:cleanRider(read('rider',{})),
+  me:cleanMe(read('me',{})),
   chosen:read('chosen',null),
   get bike(){return this.bikes.find(({id})=>id===this.chosen)??this.bikes[0]??null;},
+  // Apart from the rest: a second window that changes a bike leaves the profile alone.
+  keepMe(){return write('me',cleanMe(this.me));},
   save(){
     const saved=[write('bikes',this.bikes),write('rider',this.rider),write('chosen',this.chosen)].every(Boolean);
     dispatchEvent(new Event('profilechange'));
