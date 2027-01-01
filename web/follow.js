@@ -1,12 +1,12 @@
 // On the road: where the rider is, the next turn, and what is left.
 import {$,make,icon,ask,buzz,deeds,toast,km,metres,duration,clock} from './dom.js';
-import {place,find,remember} from './place.js';
+import {place,find,remember,daylight} from './place.js';
 import {emergency} from './help.js';
 import {analyse} from './plan.js';
 import {stationsNear,planRoute} from './services.js';
 import {legend} from './legend.js';
 import {cat} from './mascot.js';
-import {state,read,put,get,remove,finish,holdTrip,dropTrip,cleanBike,cleanRide} from './store.js';
+import {state,read,put,get,all,remove,finish,holdTrip,dropTrip,cleanBike,cleanRide} from './store.js';
 import {climb,haversine,pointAt} from './route.js';
 import {createTracker,cleanKept} from './track.js';
 import {learn} from './energy.js';
@@ -58,12 +58,12 @@ export function createFollow({map,sheet,onEnd}){
   // The card is built once: only its words change, so a focused button stays focused.
   function build(){
     const part=(name,value)=>make('div',null,make('dt',null,name),value);
-    const ui={mark:make('div','sign'),big:make('strong'),text:make('span'),left:make('dd'),climb:make('dd'),time:make('dd'),more:make('div',{class:'more',hidden:true}),station:make('ul',{class:'rows flat',hidden:true}),end:make('button',{type:'button',class:'main-action',hidden:true,onclick:stop},'Terminer la balade'),then:make('ol','ahead'),note:make('p','note'),live:make('p',{class:'sr','aria-live':'assertive'}),
+    const ui={mark:make('div','sign'),big:make('strong'),text:make('span'),left:make('dd'),climb:make('dd'),time:make('dd'),more:make('div',{class:'more',hidden:true}),station:make('ul',{class:'rows flat',hidden:true}),end:make('button',{type:'button',class:'main-action',hidden:true,onclick:stop},'Terminer la balade'),then:make('ol','ahead'),dusk:make('p',{class:'note dusk',hidden:true}),note:make('p','note'),live:make('p',{class:'sr','aria-live':'assertive'}),
       tools:deeds(['way','Vue d’ensemble',()=>{if(trip.centred){trip.centred=false;map.fit(trip.route.points);}else near();look();}],['signs','Options',function(){const shown=ui.more.hidden;ui.more.hidden=!shown;this.setAttribute('aria-expanded',String(shown));if(shown)settle(ui.more,[{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],240);},{'aria-expanded':'false'}],['sos','Urgence',emergency])};
     ui.ways=deeds(['loop','Recalculer',()=>again(false)],['home','Rentrer',()=>again(true)],['flag','Terminer',stop]);ui.more.append(ui.station,ui.ways);
     ui.view=ui.tools.children[0];
     ui.note.textContent=say(window.bikeviewSettings.get('awake')==='on'?'Gardez les yeux sur la route. Les panneaux passent avant l’app.':'Écran éteint, le guidage se met en pause. Votre position est retrouvée dès que vous regardez.');
-    box.replaceChildren(make('div','turn',ui.mark,make('div',null,ui.big,ui.text)),make('dl','facts',part('Reste',ui.left),part('À monter',ui.climb),part('Arrivée',ui.time)),ui.then,ui.note,ui.live,ui.more,ui.tools,ui.end);
+    box.replaceChildren(make('div','turn',ui.mark,make('div',null,ui.big,ui.text)),make('dl','facts',part('Reste',ui.left),part('À monter',ui.climb),part('Arrivée',ui.time)),ui.then,ui.dusk,ui.note,ui.live,ui.more,ui.tools,ui.end);
     return ui;
   }
   const near=()=>{trip.centred=true;trip.aim=trip.last;if(trip.last)map.centre(trip.last,15.5);};
@@ -108,10 +108,20 @@ export function createFollow({map,sheet,onEnd}){
     let kept=null;try{kept=await get('trip','now');}catch{toast('L’appareil refuse de lire la balade en cours.',{label:'Réessayer',run:()=>location.reload()});return false;}
     const ride=kept&&cleanRide({...kept,id:'now'});
     const age=Date.now()-kept?.began;
-    if(!ride||!(kept.result?.seconds>0&&kept.result.seconds<1e7)||!(age>-6e4&&age<864e5)){try{localStorage.removeItem('bikeview-riding');}catch{}if(kept)remove('trip','now').catch(()=>{});return false;}
+    if(!ride||!(kept.result?.seconds>0&&kept.result.seconds<1e7)||!(age>-6e4&&age<864e5)){try{localStorage.removeItem('bikeview-riding');}catch{}if(!ride||!(age>=864e5)||!await forgotten(kept,ride))if(kept)remove('trip','now').catch(()=>{});return false;}
     const [a,b]=[ride.route.points[0],ride.route.points.at(-1)];
     map.routes([ride.route],0);map.pins(haversine(a,b)<300?[{...a,kind:'start',label:'A',name:'Départ'}]:[{...a,kind:'start',label:'A',name:'Départ'},{...b,kind:'end',label:'B',name:'Arrivée'}]);start({session:/^[\w-]{1,79}$/.test(kept.session)?kept.session:undefined,route:ride.route,bike:cleanBike(kept.bike),latest:()=>kept.result,name:ride.name,began:kept.began,kept:cleanKept(kept.tracker,ride.route.points.at(-1).dist),before:cleanBefore(kept.before),stations:[].concat(kept.stations??[]).filter(one=>typeof one?.name==='string'&&[one.dist,one.gap,one.lon,one.lat].every(Number.isFinite))});if(trip)trip.resumed=true;
     return Boolean(trip);
+  }
+  // A ride that nobody ended, found a day later: what was ridden goes to the log. Answers false when there is nothing to keep.
+  async function forgotten(kept,{route,name}){
+    const tracker=cleanKept(kept.tracker,route.points.at(-1).dist),before=cleanBefore(kept.before),distance=(tracker?.ridden??0)+(before?.ridden??0);
+    if(!(distance>300)||!/^[\w-]{1,79}$/.test(kept.session))return false;
+    const passed=tracker?part(route.points,tracker.from,tracker.dist??0):[],last=tracker?.last?.time;
+    try{await finish({id:kept.session,name,date:kept.began,distance,ascent:route.heights===false?null:(before?.ascent??0)+(passed.length>1?climb(passed).ascent:0),seconds:Math.round(Math.max(60,((last>kept.began?last:kept.began)-kept.began)/1000)),bikeId:cleanBike(kept.bike).id,used:null});
+      toast('Votre dernière balade n’était pas terminée. Elle est dans votre journal.');}
+    catch{/* It stays where it is, for the next time. */}
+    return true;
   }
   function start({session=crypto.randomUUID(),route,bike,latest,name,began=Date.now(),kept=null,before=null,stations=null}){
     if(!navigator.geolocation){toast('Votre appareil ne donne pas sa position.');return false;}
@@ -141,7 +151,7 @@ export function createFollow({map,sheet,onEnd}){
     if(now==='away'){if(changed)warn('Vous n’êtes plus sur l’itinéraire.');draw('warn',say('À {0} du tracé',metres(found.gap)),'Rejoignez la ligne sur la carte.',{away:true});return;}
     facts();
     if(now==='reverse'){if(changed)warn('Vous roulez dans le mauvais sens.');draw('turn','Mauvais sens','Faites demi-tour dès que c’est sûr.',{away:true});return;}
-    trip.ui.end.hidden=now!=='end';if(now==='end'){if(changed){trip.ui.more.hidden=true;trip.ui.note.hidden=true;[...trip.ui.tools.children].find(one=>one.hasAttribute('aria-expanded'))?.setAttribute('aria-expanded','false');tell('Vous êtes à l’arrivée.');}draw('cat','Vous y êtes !','Terminez la balade pour l’ajouter à votre journal.');return;}
+    trip.ui.end.hidden=now!=='end';if(now==='end'){if(changed){burst(box);trip.ui.more.hidden=true;trip.ui.note.hidden=true;[...trip.ui.tools.children].find(one=>one.hasAttribute('aria-expanded'))?.setAttribute('aria-expanded','false');tell('Vous êtes à l’arrivée.');}draw('cat','Vous y êtes !','Terminez la balade pour l’ajouter à votre journal.');return;}
     if(!turn){const bare=!trip.route.turns?.length;draw(bare?'way':'straight',km(found.end-found.dist),bare?'Suivez la ligne sur la carte':'Suivez le tracé jusqu’à l’arrivée');return;}
     if(far>2000){draw('straight',km(far),'Suivez la route');return;}
     const round=Math.round(far/10)*10;
@@ -158,7 +168,7 @@ export function createFollow({map,sheet,onEnd}){
     box.classList.toggle('away',away);set(ui.big,say(big).replace(' !','\u00a0!'));set(ui.text,say(text));
     // A trouble is read aloud once, when it starts.
     if(mark==='warn'&&mark!==trip.mark)ui.live.textContent=`${say(big)}. ${say(text)}`;
-    if(mark!==trip.mark){trip.mark=mark;ui.mark.replaceChildren(mark==='cat'?cat({small:true}):icon(mark));}
+    if(mark!==trip.mark){trip.mark=mark;const sign=mark==='cat'?cat({small:true}):icon(mark);ui.mark.replaceChildren(sign);settle(sign,[{opacity:0,transform:'translateY(14px) scale(.7)'},{opacity:1,transform:'none'}],340);}
   }
   function facts(){
     const {route,ui}=trip,at=trip.tracker.dist??0,end=route.points.at(-1).dist,{seconds,timeAt,stations}=trip.latest(),step=Math.floor(at/25);
@@ -168,6 +178,9 @@ export function createFollow({map,sheet,onEnd}){
     if(route.heights!==false&&(trip.rise?.route!==route||trip.rise.step!==step)){const rest=part(route.points,at,end);trip.rise={route,step,metres:rest.length>1?climb(rest).ascent:0};}
     const wait=timeAt?Math.max(0,seconds-timeAt(at)):seconds*(end-at)/end;
     ui.left.textContent=km(end-at);ui.climb.textContent=route.heights===false?say('Inconnue'):metres(trip.rise.metres);ui.time.replaceChildren(clock(new Date(Date.now()+wait*1000)),make('small',null,duration(wait)));
+    // It is dark, or will be before the arrival: said from an hour ahead.
+    const now=Date.now(),{rise,set}=daylight(route.points[0],now),dusk=now<rise?'Il fait encore nuit. Allumez vos feux.':now>set?'Le soleil est couché. Allumez vos feux.':now+wait*1000>set-9e5&&set-now<36e5?say('Le soleil se couche à {0}. Allumez vos feux.',clock(set)):'';
+    if(dusk!==trip.dusk){trip.dusk=dusk;ui.dusk.hidden=!dusk;ui.dusk.textContent=say(dusk);}
     // The next station, for tired legs or an empty battery.
     const stop=trip.stations?.find(({dist})=>dist>at+100)??null;if(stop!==ui.stop||stop&&Math.abs(stop.dist-at-ui.gone)>100){ui.stop=stop;ui.gone=stop?stop.dist-at:0;ui.station.hidden=!stop;ui.station.replaceChildren(...stop?[make('li',null,make('button',{type:'button',class:'row',onclick(){trip.centred=false;map.centre(stop);look();}},icon('train'),make('span','text',make('strong',null,document.createTextNode(stop.name)),make('small',null,say('Prochaine gare, dans {0}',km(stop.dist-at)))),icon('next')))]:[]);}
     // One more turn to remember before the phone goes back in the pocket.
@@ -183,9 +196,10 @@ export function createFollow({map,sheet,onEnd}){
     if(whole>300){
       const passed=passedOf(done);
       const entry={id:done.session,name:done.name,date:done.began,distance:whole,ascent:done.route.heights===false?null:(before?.ascent??0)+(passed.length>1?climb(passed).ascent:0),seconds:Math.round((Date.now()-done.began)/1000),bikeId:done.bike.id,used:null};
+      const others=(await all('log').catch(()=>[])).filter(({id})=>id!==entry.id).map(({distance})=>distance),record=others.length>2&&whole>Math.max(...others);
       await keep(entry,()=>{
         // Only a whole ride says something about the battery: half of one may have missed the climb.
-        if(done.bike.battery&&!before&&tracker.complete&&tracker.ridden<done.route.distance*1.15&&done.route.heights!==false&&done.latest().battery?.likely>0)askBattery(done,entry);else toast('Sortie ajoutée à votre journal.');
+        if(done.bike.battery&&!before&&tracker.complete&&tracker.ridden<done.route.distance*1.15&&done.route.heights!==false&&done.latest().battery?.likely>0)askBattery(done,entry,record);else toast(record?'Nouveau record : votre plus longue sortie !':'Sortie ajoutée à votre journal.');
       });
     }
     onEnd();
@@ -196,10 +210,10 @@ export function createFollow({map,sheet,onEnd}){
     then();
   }
   // What the battery really used makes the next estimates closer.
-  function askBattery(done,entry){
+  function askBattery(done,entry,record){
     const dialog=$('notice'),output=make('output',null,'30 %'),range=make('input',{type:'range',min:1,max:100,value:30,'aria-label':'Batterie utilisée',oninput(){output.textContent=this.value+' %';}});
     dialog.oncancel=null;
-    dialog.replaceChildren(cat(),make('h2',{id:'notice-title'},'Bravo ! Combien de batterie utilisée ?'),make('p',null,'Comparez l’affichage du vélo au départ et à l’arrivée. Les prochaines estimations seront plus justes.'),make('div','wanted',make('span',null,'Utilisée'),output),range,
+    dialog.replaceChildren(cat(),make('h2',{id:'notice-title'},'Bravo ! Combien de batterie utilisée ?'),...record?[make('p',null,make('strong',null,'Nouveau record : votre plus longue sortie !'))]:[],make('p',null,'Comparez l’affichage du vélo au départ et à l’arrivée. Les prochaines estimations seront plus justes.'),make('div','wanted',make('span',null,'Utilisée'),output),range,
       make('div','pair',make('button',{type:'button',class:'quiet',onclick:()=>dialog.close()},'Passer'),make('button',{type:'button',class:'main-action',async onclick(){
         dialog.close();entry.used=Number(range.value);
         const bike=state.bikes.find(({id})=>id===done.bike.id);let kept=true,changed=false;

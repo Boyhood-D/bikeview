@@ -21,7 +21,7 @@ const WRONG=[
 const why=error=>WRONG.find(([code])=>code.test(error?.code??''))?.[1]??'Quelque chose n’a pas marché. Réessayez plus tard.';
 const typed=text=>document.createTextNode(text);
 const STATUS={wait:'Adresse e-mail à confirmer',busy:'Sauvegarde en cours…',ok:'Tout est sauvegardé',late:'Sauvegarde en attente de connexion',lost:'Connectez-vous à nouveau'};
-const status=()=>cloud.status==='ok'&&cloud.tooBig?'Un élément est trop lourd pour la sauvegarde':STATUS[cloud.status]??'Aucun compte';
+const status=()=>cloud.status==='ok'&&cloud.tooBig?'Un élément est trop lourd pour la sauvegarde':cloud.status==='ok'&&cloud.unread?'Un élément est illisible et n’est pas sauvegardé':STATUS[cloud.status]??'Aucun compte';
 const WHAT=['Profil, vélos et photos','Balades enregistrées et sorties','Réglages et préférences de route'];
 
 let page='up',email='',done=null,waitUntil=0;
@@ -112,8 +112,10 @@ const PAGES={
 };
 async function leave(){
   // The ride under way is only on this device: it is finished first.
-  if(await get('trip','now').catch(()=>null)){toast('Terminez la balade en cours avant de vous déconnecter.');return;}
+  const riding=async()=>{const on=await get('trip','now').catch(()=>null);if(on)toast('Terminez la balade en cours avant de vous déconnecter.');return Boolean(on);};
+  if(await riding())return;
   if(!await signOut()){
+    if(await riding())return;
     if(!await ask('Se déconnecter quand même ?','Des changements ne sont pas encore sauvegardés en ligne. Ils seront perdus.','Me déconnecter'))return;
     await signOut(true);
   }
@@ -135,12 +137,13 @@ globalThis.addEventListener?.('cloudchange',()=>{
 });
 
 // What the profile shows: an offer, or the state of the copy.
+let showCard=null;
+globalThis.addEventListener?.('cloudchange',()=>showCard?.());
 export function accountCard(){
   const holder=make('div','keep');
   const show=()=>fill(holder,cloud.account?make('button',{type:'button',class:'row opener state '+cloud.status,onclick:()=>openAccount()},icon(cloud.status==='ok'?'check':cloud.status==='lost'?'warn':'cloud'),make('span','text',make('strong',null,status()),make('small',null,typed(cloud.account.email))),icon('next')):
     make('div','card',make('h3',null,'Gardez tout avec un compte'),make('p','note','Si vous changez de téléphone ou effacez l’app, vous retrouvez vos balades, vos vélos et votre profil.'),
       make('div','pair',make('button',{type:'button',class:'main-action',onclick:()=>openAccount('up')},'Créer un compte'),make('button',{type:'button',class:'quiet',onclick:()=>openAccount('in')},'Me connecter'))));
-  const listen=()=>{if(holder.isConnected)show();else removeEventListener('cloudchange',listen);};
-  show();setTimeout(()=>addEventListener('cloudchange',listen));return holder;
+  show();showCard=()=>{if(holder.isConnected)show();else showCard=null;};return holder;
 }
 export const accountState=()=>cloud.account?status():'Aucun';

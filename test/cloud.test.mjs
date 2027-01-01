@@ -92,3 +92,9 @@ test('an older app neither erases the new workouts nor do new settings win by be
   assert.equal(merge(side({plan:{}}),side({plan:{}}),side({plan:{effort:'hard'}})).plan.effort,'hard');
   assert.equal(merge(had,side({settings:{theme:'auto',tint:'lake',focus:'ride'}}),had).settings.tint,'lake');
 });
+test('a picture taken away on one phone goes from the other, and an older app takes none away',()=>{
+  const was=side({me:{name:'A',bio:'',face:'cat-nori'}}),without={me:{name:'A',bio:''}};
+  assert.equal(merge(was,was,side({...without,moves:1})).me.face,undefined);
+  assert.equal(merge(was,was,side(without)).me.face,'cat-nori');
+  assert.equal(merge(was,side({me:{name:'A',bio:'',face:'cat-miso'}}),side({...without,moves:1})).me.face,'cat-miso');
+});

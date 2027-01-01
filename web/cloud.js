@@ -159,7 +159,10 @@ export function merge(base,mine,theirs){
     else if(old){const join=(was,here,there)=>Object.fromEntries(Object.keys({...there,...here}).map(key=>[key,same(was?.[key],here[key])?there[key]:here[key]]));const bike=join(old,a,b);if(old.battery&&a.battery&&b.battery)bike.battery=join(old.battery,a.battery,b.battery);bikes.push(bike);}
     else bikes.push(b);
   }
-  const me=fields('me');if(!base)for(const key of ['name','bio'])me[key]=theirs.me?.[key]||mine.me?.[key]||'';
+  const me=fields('me');
+  // A picture taken away on another device goes from here too. Before 0.12.0 a missing one only meant an older app.
+  if(theirs.moves>=MOVES&&theirs.me&&base?.me?.face&&!theirs.me.face&&same(base.me.face,mine.me?.face))delete me.face;
+  if(!base)for(const key of ['name','bio'])me[key]=theirs.me?.[key]||mine.me?.[key]||'';
   return {me,rider:fields('rider'),bikes,chosen:pick(base?.chosen,mine.chosen,theirs.chosen),plan:fields('plan'),days:pick(base?.days,mine.days,theirs.days),done:doneOf(base?.done,mine.done,theirs.done??base?.done,theirs.moves>=MOVES),moves:MOVES,settings:fields('settings')};
 }
 let quiet=false;
@@ -222,21 +225,21 @@ async function pull(uid,link,known){
 }
 const seen=new Map();
 async function push(uid){
-  let waiting=(await all('sync')).filter(({id})=>/^(rides|log|photos)_[\w-]{1,90}$/.test(id)),big=0;cloud.waiting=waiting.length;tell();
+  let waiting=(await all('sync')).filter(({id})=>/^(rides|log|photos)_[\w-]{1,90}$/.test(id)),big=0,bad=0;cloud.waiting=waiting.length;tell();
   while(waiting.length){
     const writes=[],lot=[];let weight=0;
     while(waiting.length&&lot.length<50&&weight<2e6){
       const item=waiting.shift(),entry=item.gone?null:await get(item.kind,item.local);let data=null;
-      if(entry){try{data=await cargo(item.kind,entry);}catch{big++;continue;}if(data.length>LIMIT){big++;continue;}}
+      if(entry){try{data=await cargo(item.kind,entry);}catch{bad++;continue;}if(data.length>LIMIT){big++;continue;}}
       weight+=data?.length??0;lot.push(item);
       writes.push({update:{name:`${home(uid)}/items/${item.id}`,fields:{kind:{stringValue:item.kind},data:data?{bytesValue:toText(data)}:{nullValue:null},gone:{booleanValue:!data},v:{integerValue:'1'}}},updateTransforms:stamp});
     }
     if(!writes.length)break;
     const {writeResults}=await store(':commit',{writes});
     for(const [i,one] of lot.entries()){await sent(one);seen.set(one.id,writeResults[i].updateTime);}
-    cloud.waiting=waiting.length+big;tell();
+    cloud.waiting=waiting.length+big+bad;tell();
   }
-  cloud.tooBig=big;cloud.waiting=big;
+  cloud.tooBig=big;cloud.unread=bad;cloud.waiting=big+bad;
 }
 
 // One at a time, also between two windows. The place reached is kept only once everything before it is safe.
@@ -271,7 +274,7 @@ const settled=async()=>{while(running)await running;};
 // A few changes in a row travel together.
 function soon(wait=4000){if(!cloud.account?.verified)return;clearTimeout(timer);timer=setTimeout(sync,wait===4000?Math.max(wait,retry-Date.now()):wait);}
 
-const reload=()=>{owner=null;state.bikes=[];state.chosen=null;state.rider=cleanRider({});state.me=cleanMe({});cloud.at=0;cloud.waiting=cloud.tooBig=0;pass=null;seen.clear();};
+const reload=()=>{owner=null;state.bikes=[];state.chosen=null;state.rider=cleanRider({});state.me=cleanMe({});cloud.at=0;cloud.waiting=cloud.tooBig=cloud.unread=0;pass=null;seen.clear();};
 // Leaves the account: the records go from this device and stay in the account. Answers false when something was not sent yet.
 export async function signOut(force=false){
   await settled();
@@ -283,6 +286,8 @@ export async function signOut(force=false){
   if(!force&&cloud.account?.verified){for(let i=0;i<3&&(!i||cloud.status==='busy');i++)await sync();if(cloud.status!=='ok'||(await all('sync')).length)return false;}
   clearTimeout(timer);await settled();
   const gone=await alone(async()=>{
+    // A ride that started meanwhile, maybe in another window, is only here.
+    if(!force&&await get('trip','now').catch(()=>null))return false;
     // Something another window wrote meanwhile is not lost in silence.
     if(!force&&((await all('sync')).length||!same(local(),read('link',null)?.base)))return false;
     await erase();return true;
@@ -306,7 +311,8 @@ export async function close(password){
   await alone(async()=>{
     if(verified)await sweep();
     await auth('delete',{idToken:found.idToken});
-    if(verified)await sweep().catch(()=>{});
+    // Nobody can sign in any more to try again: it insists a little.
+    for(let tries=0;verified&&tries<3;tries++)try{await sweep();break;}catch{await new Promise(done=>setTimeout(done,1500));}
     await erase();
   });
   reload();tell('off');

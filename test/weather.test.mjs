@@ -28,7 +28,7 @@ test('the wind that turns during the ride is followed by place',()=>{
 test('a boat is not a road',()=>assert.equal(waysOf({features:[{properties:{messages:[['WayTags','Distance'],['route=ferry','700'],['highway=residential','5']]}}]}).ferry,700));
 
 test('speed and direction always come from the same model',()=>{
-  const mixed={time:[0,3600],...two('temperature_2m',[5,5],[5,5]),...two('wind_speed_10m',[35,35],[5,5]),...two('wind_direction_10m',[null,null],[180,180])};
+  const mixed={time:[0,3600],...two('temperature_2m',[5,5],[5,5]),...two('wind_speed_10m',[35,35],[5,5]),...two('wind_direction_10m',[null,null],[180,180]),...two('precipitation',[0,0],[0,0])};
   const read=readHour(mixed,0);assert.equal(Math.round(read.wind),5);assert.equal(Math.round(read.windFrom),180);
 });
 test('a ride under way can be stored, whatever the analysis holds',async()=>{
@@ -41,4 +41,16 @@ test('a ride under way can be stored, whatever the analysis holds',async()=>{
 
 test('snow announced above three degrees is shown as rain',()=>{
   assert.deepEqual([falling(73,6),falling(85,4),falling(73,1),falling(86,3),falling(95,8)],[61,80,73,86,95]);
+});
+test('a forecast without rain or wind is no forecast',()=>{
+  const bare={time:[0,3600],...two('temperature_2m',[5,5],[5,5])};
+  assert.equal(readHour(bare,0),null);
+  assert.equal(readHour({...bare,...two('precipitation',[0,0],[0,0])},0),null);
+});
+test('the sun comes up and goes down when Open-Meteo says',async()=>{
+  const {daylight}=await import('../web/place.js'),bern={lon:7.4474,lat:46.948};
+  // Bern in universal time, read from Open-Meteo.
+  for(const [day,at] of [['2026-06-21T12:00:00Z','2026-06-21T19:28:00Z'],['2026-12-21T12:00:00Z','2026-12-21T15:43:00Z'],['2026-03-20T12:00:00Z','2026-03-20T17:42:00Z']])
+    assert.ok(Math.abs(daylight(bern,new Date(day)).set-new Date(at))<4*6e4,day+' '+daylight(bern,new Date(day)).set.toISOString());
+  for(const [day,at] of [['2026-06-21T12:00:00Z','2026-06-21T03:35:00Z'],['2026-12-21T12:00:00Z','2026-12-21T07:12:00Z']])assert.ok(Math.abs(daylight(bern,new Date(day)).rise-new Date(at))<4*6e4,day);
 });

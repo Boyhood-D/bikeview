@@ -3,14 +3,14 @@ import {$,make,icon,segments,toggle,opener,head,iconButton,toast,ask,download} f
 import {state,get,read,write,erase,all,add,cleanBike,cleanMe,cleanRider,cleanRide,cleanLog,workouts,keepWorkouts} from './store.js';
 import {cleanDone} from './training.js';
 import {bicycle} from './art.js';
-import {swap,soften} from './motion.js';
+import {swap,soften,spread} from './motion.js';
 import {place,find,device} from './place.js';
 import {say,language,locale} from './lang.js';
 import {groundName} from './layers.js';
 import {openAccount,accountState} from './account.js';
 import {cloud,signOut} from './cloud.js';
 
-export const VERSION='0.12.1';
+export const VERSION='0.12.2';
 const SOURCES=[['swisstopo, geo.admin.ch','Carte, frontière, recherche de lieux, gares','https://www.geo.admin.ch/fr/conditions-utilisation-geoservices'],['SuisseMobile et OFROU','Itinéraires officiels et fermetures','https://schweizmobil.ch/fr/la-suisse-a-velo'],['Valhalla','Calcul des itinéraires, serveur de FOSSGIS, code libre (MIT)','https://github.com/valhalla/valhalla'],['BRouter','Itinéraires de secours, code libre (MIT)','https://github.com/abrensch/brouter'],['OpenStreetMap','Routes et chemins, licence ODbL','https://www.openstreetmap.org/copyright'],['Corriger la carte','Signaler une route fausse à OpenStreetMap','https://www.openstreetmap.org/fixthemap'],['Open-Meteo','Prévisions, licence CC BY 4.0','https://open-meteo.com/'],['Bosch eBike Systems','Moteurs, batteries et niveaux d’aide','https://www.bosch-ebike.com/en/products/riding-modes/bes2'],['Firebase','Comptes et sauvegarde, service de Google','https://firebase.google.com/support/privacy'],['MapLibre GL JS','Affichage de la carte, licence BSD','https://maplibre.org/'],['Overpass','Police de l’app, licence OFL','https://github.com/RedHatOfficial/Overpass'],['Phosphor Icons','Pictogrammes, licence MIT','https://github.com/phosphor-icons/core'],['BPA','Règles et sécurité','https://www.bfu.ch/fr/conseils/faire-du-velo']];
 
 const TONGUES={fr:'Français',de:'Deutsch',it:'Italiano',en:'English'};
@@ -74,7 +74,7 @@ export function createSettings({onErase,onLayers,onTour,onLanguage,onUnblock,onE
     lang:()=>[back('Langue'),make('ul','rows answers',[['auto','Langue de l’appareil'],...Object.entries(TONGUES)].map(([code,name])=>make('li',null,make('button',{type:'button',class:'row',lang:code==='auto'?null:code,'aria-pressed':String(settings.get('lang')===code),onclick(){swap(view,()=>{onLanguage(code);draw();},{side:0});}},make('strong',null,name),icon('check')))))],
     look:()=>[back('Carte et apparence'),
       group(opener('layers','Fond de carte',groundName(),onLayers)),
-      make('div','card tints',make('h3',null,'Couleur'),make('div',{class:'swatches',role:'group','aria-label':'Couleur'},Object.entries(TINTS).map(([name,title])=>make('button',{type:'button',class:'swatch','data-tint':name,'aria-pressed':String(settings.get('tint')===name),onclick(){for(const one of this.parentElement.children)one.setAttribute('aria-pressed',String(one===this));soften(()=>settings.set('tint',name));}},make('i',null,icon('check')),make('span',null,title))))),
+      make('div','card tints',make('h3',null,'Couleur'),make('div',{class:'swatches',role:'group','aria-label':'Couleur'},Object.entries(TINTS).map(([name,title])=>make('button',{type:'button',class:'swatch','data-tint':name,'aria-pressed':String(settings.get('tint')===name),onclick(){for(const one of this.parentElement.children)one.setAttribute('aria-pressed',String(one===this));spread(this,()=>settings.set('tint',name));}},make('i',null,icon('check')),make('span',null,title))))),
       make('div','rows settings',choice('theme','Apparence',Object.entries(THEMES)),choice('text','Taille du texte',[['normal','Normale'],['large','Grande']])),
       group(turn('zoom','Boutons de zoom','on','off','Deux doigts suffisent sur un téléphone')),
       group(turn('opening','Animation d’ouverture'),toggle('Animations',document.documentElement.dataset.motion==='full',on=>settings.set('motion',on?still()?'full':'auto':'reduced'),still()?'Votre appareil demande de les réduire':null))],

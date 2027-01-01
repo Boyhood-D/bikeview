@@ -89,6 +89,14 @@ export function burst(holder){
 }
 // Light to dark, or a plan to a photo: one picture fades into the other.
 export function soften(change){if(calm()||!document.startViewTransition)change();else document.startViewTransition(change);}
+// A new colour spreads over the page from the place that was touched.
+export function spread(from,change){
+  if(calm()||!document.startViewTransition){change();return;}
+  const {left,top,width,height}=from.getBoundingClientRect(),x=left+width/2,y=top+height/2,far=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y)),root=document.documentElement;
+  root.classList.add('spreading');
+  const turn=document.startViewTransition(change),done=()=>root.classList.remove('spreading');turn.finished.then(done,done);
+  turn.ready.then(()=>root.animate({clipPath:[`circle(0 at ${x}px ${y}px)`,`circle(${far}px at ${x}px ${y}px)`]},{duration:620,easing:MOVE,pseudoElement:'::view-transition-new(root)'}),()=>{});
+}
 // What is shown in one place gives way to the next thing, softly.
 export function swapIn(holder,next,quiet=false){holder.replaceChildren(next);if(!calm()&&!document.hidden)next.animate([{opacity:0,transform:quiet?'none':'scale(.94)'},{opacity:1,transform:'none'}],{duration:320,easing:OUT});}
 // A picture that was chosen grows from the middle, with a ring that spreads behind it.

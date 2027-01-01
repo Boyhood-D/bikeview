@@ -25,19 +25,25 @@ export function simplify(line,metres){
   }
   return line.filter((_,i)=>keep.has(i));
 }
-const rings=packed.map(unpack),bands=new Map();
-for(const ring of rings)for(let i=1;i<ring.length;i++){
-  const edge=[ring[i-1],ring[i]],[low,high]=[edge[0][1],edge[1][1]].sort((a,b)=>a-b);
-  for(let band=Math.floor(low/BAND);band<=Math.floor(high/BAND);band++){const list=bands.get(band);if(list)list.push(edge);else bands.set(band,[edge]);}
+// Read at the first question only: the page opens without waiting for it.
+let drawn=null;
+const border=()=>drawn??=draw();
+function draw(){
+  const rings=packed.map(unpack),bands=new Map();
+  for(const ring of rings)for(let i=1;i<ring.length;i++){
+    const edge=[ring[i-1],ring[i]],[low,high]=[edge[0][1],edge[1][1]].sort((a,b)=>a-b);
+    for(let band=Math.floor(low/BAND);band<=Math.floor(high/BAND);band++){const list=bands.get(band);if(list)list.push(edge);else bands.set(band,[edge]);}
+  }
+  return {rings,bands};
 }
 export function inside({lon,lat}){
   let odd=false;
-  for(const [[x1,y1],[x2,y2]] of bands.get(Math.floor(lat/BAND))??[])if(y1>lat!==y2>lat&&lon<(x2-x1)*(lat-y1)/(y2-y1)+x1)odd=!odd;
+  for(const [[x1,y1],[x2,y2]] of border().bands.get(Math.floor(lat/BAND))??[])if(y1>lat!==y2>lat&&lon<(x2-x1)*(lat-y1)/(y2-y1)+x1)odd=!odd;
   return odd;
 }
 // Closer to the border than this many metres? As many rows as the distance needs.
 export function nearBorder({lon,lat},metres){
-  const row=Math.floor(lat/BAND),far=Math.ceil(metres/(BAND*DEGREE));
+  const {bands}=border(),row=Math.floor(lat/BAND),far=Math.ceil(metres/(BAND*DEGREE));
   for(let band=row-far;band<=row+far;band++)for(const [a,b] of bands.get(band)??[])if(gapTo(lon,lat,a,b)<metres)return true;
   return false;
 }
@@ -63,7 +69,7 @@ export function fence(points,{around=4000,most=260}={}){
   for(const {lon,lat} of points){west=Math.min(west,lon);east=Math.max(east,lon);south=Math.min(south,lat);north=Math.max(north,lat);}
   const up=around/DEGREE,side=up/flatOf(south);west-=side;east+=side;south-=up;north+=up;
   const lines=[];
-  for(const ring of rings){
+  for(const ring of border().rings){
     let line=null;
     for(let i=1;i<ring.length;i++){
       const [a,b]=[ring[i-1],ring[i]],out=Math.max(a[0],b[0])<west||Math.min(a[0],b[0])>east||Math.max(a[1],b[1])<south||Math.min(a[1],b[1])>north;

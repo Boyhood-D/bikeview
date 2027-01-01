@@ -308,7 +308,7 @@ details[open]>div{transform-origin:0 0}@supports not (interpolate-size:allow-key
 .burst{position:absolute;left:50%;top:92px;width:0;height:0;pointer-events:none}.burst i{position:absolute;width:9px;height:9px;border-radius:50%;background:var(--sun)}.burst i:nth-child(3n){background:var(--action);border-radius:2px}.burst i:nth-child(3n+1){background:var(--water)}
 .dialog{opacity:0;transform:translateY(18px) scale(.98);transition:opacity .18s var(--out),transform .18s var(--out),overlay .18s allow-discrete,display .18s allow-discrete}.dialog[open]{opacity:1;transform:none}.dialog::backdrop{opacity:0;transition:opacity .18s,overlay .18s allow-discrete,display .18s allow-discrete}.dialog[open]::backdrop{opacity:1}
 @supports(interpolate-size:allow-keywords){:root{interpolate-size:allow-keywords}details::details-content{height:0;overflow:clip;opacity:0;transition:height .32s var(--ease),opacity .22s,content-visibility .32s allow-discrete}details[open]::details-content{height:auto;opacity:1}}
-::view-transition-old(root),::view-transition-new(root){animation-duration:.28s}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.28s}.spreading::view-transition-old(root),.spreading::view-transition-new(root){animation:none;mix-blend-mode:normal}
 :root[data-motion=reduced] :is(.tabs svg,.tool svg,.pin){animation:none!important}:root[data-motion=reduced] .me::after{animation:none!important}:root[data-motion=reduced] :is(.dialog,.slider,.tabs svg,.pace,.bar i){transition:none!important}:root[data-motion=reduced] .dialog::backdrop{transition:none!important}:root[data-motion=reduced] details::details-content{transition:none!important}:root[data-motion=reduced] .portrait .face{animation:none!important}:root[data-motion=reduced] .me::after{opacity:0}
 /* The first visit and the profile */
 .hello .bicycle{animation:arrive 1.1s var(--out) backwards}@keyframes arrive{from{transform:translateX(-70vw)}}
@@ -366,3 +366,6 @@ details>summary>svg{width:22px;height:22px;color:var(--muted);flex:none}
 .swatch[aria-pressed=true]{color:var(--text);font-weight:600}.swatch[aria-pressed=true] i{transform:scale(.88)}.swatch[aria-pressed=true] i::after{inset:-7px;border-color:var(--dot)}.swatch[aria-pressed=true] svg{opacity:1;transform:none}.swatch:active i{transform:scale(.8)}
 .goal .wanted{display:grid;gap:10px}.goal .wanted .segments{width:100%}.goal .quiet{margin-block:4px}
 :root[data-tint]:not([data-tint=forest]) .toggle[aria-checked=true]>i{background:var(--action)}:root[data-theme=dark][data-tint]:not([data-tint=forest]) .toggle[aria-checked=true]>i::after{background:var(--on-action)}
+/* The longest German word fits under its picture on a narrow phone. All five labels keep one size. */
+@media(max-width:420px){:lang(de) .tabs button{font-size:10.5px;letter-spacing:-.025em}}
+@media(max-width:350px){:lang(de) .tabs button{font-size:9.3px}}

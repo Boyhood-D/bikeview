@@ -5,6 +5,7 @@ export const slopeClass=percent=>SLOPES.findLastIndex(({from})=>percent>=from);
 // What is under the wheels: three hues told apart by everyone, and a broken line wherever it is not sealed.
 export const GROUNDS={paved:{label:'Goudronné',light:'#1a5fb4',dark:'#3d86dd'},gravel:{label:'Gravier',light:'#12a085',dark:'#1fb894'},rough:{label:'Terre, herbe ou pavés',light:'#a01f73',dark:'#c9408f'},unknown:{label:'Non renseigné',light:'#6b7780',dark:'#93a1ab'}};
 
+// Before the map is there, only the last request of each kind matters: a long ride without network piles nothing up.
 const ORDERS=['tell','pad','fit','routes','pins','me','mark','centre','zoom','overlay','whole'];
 export function createMap(events){
   const asked=[];let real=null,coming=false;
@@ -20,6 +21,6 @@ export function createMap(events){
   }
   addEventListener('online',bring);
   const api={bring,get close(){return real?.close??false;},country:()=>real?.country()??{left:0,top:0,width:0,height:0}};
-  for(const name of ORDERS)api[name]=(...given)=>{if(real)real[name](...given);else asked.push([name,given]);};
+  for(const name of ORDERS)api[name]=(...given)=>{if(real)real[name](...given);else{const at=name==='zoom'?-1:asked.findIndex(([other])=>other===name);if(at>=0)asked.splice(at,1);asked.push([name,given]);}};
   return api;
 }

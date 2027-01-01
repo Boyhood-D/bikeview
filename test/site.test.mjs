@@ -22,11 +22,15 @@ test('HTML, module imports, worker and manifest point to real files',async()=>{
     const url=new URL(name,new URL(base,root));
     assert.ok(url.href.startsWith(root.href)&& (await stat(url)).isFile(),base+' -> '+name);
   }
-  for(const [,name] of html.matchAll(/\b(?:href|src)=["']([^"'#]+)["']/gi))await check(name);
+  // A host that is only greeted early must be one the page may talk to.
+  const early=/<link rel="preconnect" href="(https:[^"]+)"[^>]*>/g,allowed=html.match(/connect-src ([^;]+)/)[1].split(' ');
+  for(const [,host] of html.matchAll(early))assert.ok(allowed.includes(host),host);
+  for(const [,name] of html.replace(early,'').matchAll(/\b(?:href|src)=["']([^"'#]+)["']/gi))await check(name);
   for(const [file,code] of Object.entries(scripts)){
     for(const [,name] of code.matchAll(/\b(?:from\s*|import\s*(?:\(\s*)?|new URL\(\s*(?!['"]\.\/['"]))["']([^"']+)["']/g))await check(name,file);
   }
-  for(const icon of JSON.parse(await read('app.webmanifest')).icons)await check(icon.src);
+  const {icons,shortcuts}=JSON.parse(await read('app.webmanifest'));for(const icon of icons)await check(icon.src);
+  for(const {url} of shortcuts)assert.ok(html.includes('data-tab="'+url.split('?go=')[1]+'"'),url);
   await check('sw.js');
 });
 

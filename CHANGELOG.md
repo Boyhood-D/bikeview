@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.12.2 bêta · 2027-01-01
+
+Faster, safer, and a few small pleasures.
+
+- **Opens sooner.** From the second visit, the opening plays faster: the map is yours about one second earlier. The border is only read when a route needs it, and the map server is greeted early.
+- **Lights on in time.** During a ride, BikeView says when it is dark, or will be before you arrive.
+- **A forgotten ride is not lost.** If you never pressed “End”, what you rode goes to your log the next day.
+- **Your longest ride gets a mention** when you beat it.
+- **Shortcuts on the app icon** (Android and computers): rides, training and bikes.
+- **Three new movements**: a new colour spreads from your finger, a small burst when you arrive, and turn signs that slide in.
+- **Fixed**: two open windows no longer undo each other’s settings; a profile picture removed on one phone goes from the others; signing out never drops a ride that has just started; a forecast without rain or wind is no longer shown as fine weather; deleting your account tries harder to leave nothing behind; the German menu fits on narrow phones.
+
 ## 0.12.1 bêta · 2027-01-01
 
 All the Bosch modes, for your bike and for each ride.

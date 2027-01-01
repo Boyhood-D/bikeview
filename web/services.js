@@ -345,12 +345,14 @@ export function readHour(hourly,time){
   const value=(name,i)=>{for(const model of MODELS){const found=from(model,name,i);if(Number.isFinite(found))return found;}return null;};
   const between=name=>{const a=value(name,at),b=value(name,next);return a===null?b:b===null?a:a+(b-a)*part;};
   const temp=between('temperature_2m');if(temp===null)return null;
+  // Rain is the sum of the hour that ends at the given time.
   // Wind turns as well as it grows: speed and direction are read together, from the same model.
   const arrow=i=>{for(const model of MODELS){const speed=from(model,'wind_speed_10m',i),angle=from(model,'wind_direction_10m',i);if(Number.isFinite(speed)&&Number.isFinite(angle))return [speed*Math.sin(angle*Math.PI/180),speed*Math.cos(angle*Math.PI/180)];}return null;};
-  const a=arrow(at)??arrow(next)??[0,0],b=arrow(next)??a,x=a[0]+(b[0]-a[0])*part,y=a[1]+(b[1]-a[1])*part;
-  // Rain is the sum of the hour that ends at the given time.
-  const rainAt=part>0?next:at;
-  return {temp,feels:between('apparent_temperature')??temp,rain:value('precipitation',rainAt)??0,rainChance:value('precipitation_probability',rainAt)??0,wind:Math.hypot(x,y),windFrom:(Math.atan2(x,y)*180/Math.PI+360)%360,gust:between('wind_gusts_10m')??0,code:falling(value('weather_code',part>.5?next:at)??0,temp)};
+  const a=arrow(at)??arrow(next),rainAt=part>0?next:at,rain=value('precipitation',rainAt);
+  // What the service leaves out is not good weather: without rain or wind there is no forecast.
+  if(!a||rain===null)return null;
+  const b=arrow(next)??a,x=a[0]+(b[0]-a[0])*part,y=a[1]+(b[1]-a[1])*part;
+  return {temp,feels:between('apparent_temperature')??temp,rain,rainChance:value('precipitation_probability',rainAt)??0,wind:Math.hypot(x,y),windFrom:(Math.atan2(x,y)*180/Math.PI+360)%360,gust:between('wind_gusts_10m')??0,code:falling(value('weather_code',part>.5?next:at)??0,temp)};
 }
 // The answer covers whole days, so passage times can be refined afterwards without asking again.
 export async function forecast(route,start,timeAt,{signal}={}){

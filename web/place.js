@@ -34,6 +34,16 @@ export async function opening(ready){
 }
 export const device=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1?'ios':/Android/.test(navigator.userAgent)?'android':'desk';
 // The Swiss map grid (LV95), as the rescue services and the paper maps write it. Official approximation by swisstopo, about 1 metre.
+// When the sun comes up and goes down that day, from the sky alone (NOAA's short method): no network is needed on the road.
+export function daylight({lon,lat},day){
+  const noon=new Date(day);noon.setHours(12,0,0,0);
+  const turn=Math.PI/180,days=noon/864e5+2440587.5-2451545,mean=(357.5291+.98560028*days)*turn,centre=1.9148*Math.sin(mean)+.02*Math.sin(2*mean)+.0003*Math.sin(3*mean),far=mean+(centre+282.9372)*turn;
+  const tilt=Math.asin(Math.sin(far)*Math.sin(23.4397*turn)),rise=(Math.sin(-.833*turn)-Math.sin(lat*turn)*Math.sin(tilt))/(Math.cos(lat*turn)*Math.cos(tilt));
+  // Where the sun is highest, in days since 2000.
+  const top=Math.round(days-.0009+lon/360)+.0009-lon/360,peak=top+.0053*Math.sin(mean)-.0069*Math.sin(2*far);
+  const half=Math.acos(rise)/turn/360,at=value=>new Date((value+2451545-2440587.5)*864e5);
+  return {rise:at(peak-half),set:at(peak+half)};
+}
 export function swissGrid({lon,lat}){
   const a=(lat*3600-169028.66)/10000,b=(lon*3600-26782.5)/10000;
   return {east:Math.round(2600072.37+211455.93*b-10938.51*b*a-.36*b*a*a-44.54*b**3),north:Math.round(1200147.07+308807.95*a+3745.25*b*b+76.63*a*a-194.56*b*b*a+119.79*a**3)};

@@ -12,5 +12,10 @@
     {"src":"icons/icon-512.png","sizes":"512x512","type":"image/png"},
     {"src":"icons/icon-maskable.png","sizes":"512x512","type":"image/png","purpose":"maskable"},
     {"src":"icons/icon.svg","sizes":"any","type":"image/svg+xml"}
+  ],
+  "shortcuts": [
+    {"name":"Mes balades","url":"./?go=rides"},
+    {"name":"Mon entraînement","url":"./?go=progress"},
+    {"name":"Mes vélos","url":"./?go=bikes"}
   ]
 }

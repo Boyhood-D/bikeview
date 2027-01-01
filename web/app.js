@@ -88,8 +88,11 @@ sheet.set('half',{instant:true});map.whole();
 async function enter(){
   const intro=$('intro'),root=document.documentElement;
   if(!root.classList.contains('opening')){intro.remove();return;}
-  const until=performance.now(),tap=new Promise(done=>intro.addEventListener('pointerdown',done,{once:true}));
-  await Promise.race([new Promise(done=>setTimeout(done,Math.max(0,2650-until))),tap]);
+  // Who knows the app waits less: the same film, faster.
+  const known=Boolean(read('notice',0)),until=performance.now();
+  if(known)for(const one of intro.getAnimations({subtree:true}))one.playbackRate=1.8;
+  const tap=new Promise(done=>intro.addEventListener('pointerdown',done,{once:true}));
+  await Promise.race([new Promise(done=>setTimeout(done,Math.max(0,(known?1750:2650)-until))),tap]);
   const country=$('intro-map'),box=country.getBoundingClientRect(),there=map.country();
   root.classList.add('entering');root.classList.remove('opening');intro.classList.add('leaving');
   if(there.width>60)country.animate([{transform:'none'},{transform:`translate(${there.left-box.left}px,${there.top-box.top}px) scale(${there.width/box.width})`}],{duration:900,easing:'cubic-bezier(.65,0,.2,1)',fill:'forwards'});
@@ -97,7 +100,10 @@ async function enter(){
 }
 // The page is painted first: the library of the map is as large as all the rest.
 requestAnimationFrame(()=>setTimeout(()=>map.bring()));if(document.hidden)map.bring();
+// A shortcut of the icon opens its page at once.
+const wanted=new URLSearchParams(location.search).get('go');if(location.search)history.replaceState(history.state,'',location.pathname);
 const resumed=await follow.resume();
+if(!resumed&&ORDER.includes(wanted)&&read('notice',0))goTo(wanted);
 if(resumed){document.documentElement.classList.remove('opening');$('intro').remove();legend(follow.route);}
 else{
   const entered=enter();
