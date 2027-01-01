@@ -1,14 +1,16 @@
 // Every outside service is called from here, with a time limit, a size limit and a way to give up.
+import {inside,goesAbroad,fence,anchors} from './border.js';
+import {language,say} from './lang.js';
 import {parseRoute,haversine,bearing,samples} from './route.js';
 
-const ROUTER='https://brouter.de/brouter',SWISS='https://api3.geo.admin.ch/rest/services/',WEATHER='https://api.open-meteo.com/v1/forecast';
-export const inSwitzerland=({lon,lat})=>lon>5.9&&lon<10.55&&lat>45.8&&lat<47.85;
+const ROUTER='https://brouter.de/brouter',PROFILE='https://brouter.de/brouter/profile',SWISS='https://api3.geo.admin.ch/rest/services/',WEATHER='https://api.open-meteo.com/v1/forecast';
+export const inSwitzerland=inside;
 export class Trouble extends Error{}
 
-async function load(url,{signal,wait=15000,limit=6e6}={}){
+async function load(url,{signal,wait=15000,limit=6e6,body}={}){
   const late=AbortSignal.timeout(wait),both=signal?AbortSignal.any([signal,late]):late;
   try{
-    const response=await fetch(url,{signal:both,credentials:'omit',referrerPolicy:'no-referrer'});
+    const response=await fetch(url,{signal:both,credentials:'omit',referrerPolicy:'no-referrer',...body&&{method:'POST',body}});
     const reader=response.body.getReader(),parts=[];
     for(let size=0;;){
       const {done,value}=await reader.read();
@@ -54,17 +56,27 @@ export async function nameOf({lon,lat},{signal}={}){
   try{
     const {results=[]}=await json(identify({geometry:`${lon},${lat}`,geometryType:'esriGeometryPoint',layers:'all:ch.swisstopo.swissboundaries3d-gemeinde-flaeche.fill',returnGeometry:false}),{signal,wait:6000,limit:5e5});
     const name=(results.find(({attributes})=>attributes?.is_current_jahr)??results[0])?.attributes?.gemname;
-    return name?'Près de '+plain(name):null;
+    return name?say('Près de {0}',plain(name)):null;
   }catch(error){if(signal?.aborted)throw error;return null;}
 }
 
 // Routes
-const PROFILES={
-  city:{calm:'safety',balanced:'trekking',direct:'fastbike-lowtraffic'},trekking:{calm:'safety',balanced:'trekking',direct:'fastbike-lowtraffic'},cargo:{calm:'safety',balanced:'trekking',direct:'fastbike-lowtraffic'},
-  road:{calm:'fastbike-verylowtraffic',balanced:'fastbike-lowtraffic',direct:'fastbike'},gravel:{calm:'gravel',balanced:'gravel',direct:'trekking'},mtb:{calm:'mtb',balanced:'mtb',direct:'trekking'},
-};
-// Fast e-bikes stay on roads and lanes, never on the profiles made of small paths.
-export const profileFor=(bike,style)=>(bike.kind==='e45'?PROFILES.road:PROFILES[bike.type])[style];
+// Two wishes: how far from cars, and which ground. BikeView has its own profile for them; the ones of the service stand in
+// for fast e-bikes, which must keep off small paths, for mountain bikes on trails, and when ours is refused.
+const QUIET={direct:0,calm:1,away:2},GROUND={any:0,paved:1,natural:2};
+export function profileFor(bike,{quiet,ground}){
+  if(bike.kind==='e45')return {spare:quiet==='direct'?'fastbike-lowtraffic':'fastbike-verylowtraffic'};
+  if(bike.type==='mtb'&&ground==='natural')return {spare:'mtb'};
+  if(bike.type==='road'&&quiet==='direct'&&ground!=='natural')return {spare:'fastbike-lowtraffic'};
+  return {own:{'profile:quiet':QUIET[quiet]??1,'profile:ground':GROUND[ground]??0},spare:ground==='natural'?'gravel':quiet==='direct'?'trekking':'safety'};
+}
+// The profile is sent once per visit. The service gives it a name and forgets it after a while.
+let ours=null;
+const ourProfile=()=>ours??=(async()=>{
+  const text=await (await fetch(new URL('bike.txt',import.meta.url))).text(),{ok,text:answer}=await load(PROFILE,{body:text,wait:12000,limit:1e5}),{profileid,error}=JSON.parse(answer);
+  if(!ok||error||!/^custom_\d+$/.test(profileid))throw Error('Profile refused: '+error);
+  return profileid;
+})().catch(error=>{ours=null;throw error;});
 const place=({lon,lat})=>lon.toFixed(5)+','+lat.toFixed(5);
 
 export function turnsOf(data,along){
@@ -75,12 +87,12 @@ export function turnsOf(data,along){
     const size=Math.abs(angle),word=angle<0?'à gauche':'à droite';
     if(exit)return [{dist,icon:'round',text:`Au rond-point, sortie ${Math.abs(exit)}`}];
     if(size<20)return [];
-    return [size>155?{dist,icon:'turn',text:'Faites demi-tour'}:{dist,icon:angle<0?'left':'right',text:size<45?`Légèrement ${word}`:size>120?`Serrez ${word}`:`Tournez ${word}`}];
+    return [size>155?{dist,icon:'turn',text:'Faites demi-tour'}:{dist,icon:angle<0?'left':'right',text:size<45?`Légèrement ${word}`:size>120?`Virage serré ${word}`:`Tournez ${word}`}];
   });
 }
 // How much of the way is a path, a main road or a cycle way, in metres.
 export function waysOf(data){
-  const table=data?.features?.[0]?.properties?.messages,total={path:0,main:0,cycle:0,ferry:0};
+  const table=data?.features?.[0]?.properties?.messages,total={path:0,main:0,cycle:0,ferry:0,cars:0,field:0};
   if(!Array.isArray(table?.[0]))return total;
   const tags=table[0].indexOf('WayTags'),length=table[0].indexOf('Distance');
   for(const row of table.slice(1)){
@@ -88,6 +100,8 @@ export function waysOf(data){
     if(/highway=(path|footway|pedestrian|steps|track|bridleway)/.test(way)&&!/(mofa|moped)=(yes|designated)/.test(way)||/(mofa|moped)=no/.test(way))total.path+=size;
     if(/route=ferry/.test(way))total.ferry+=size;
     if(/highway=(primary|trunk)(\s|$)/.test(way)&&!/cycleway/.test(way))total.main+=size;
+    if(/highway=(trunk|primary|secondary|tertiary)(_link)?(\s|$)/.test(way)&&!/cycleway(:\w+)?=track/.test(way))total.cars+=size;
+    if(/highway=(track|path|bridleway)/.test(way))total.field+=size;
     if(/highway=cycleway|cycleway(:\w+)?=(lane|track)|route_bicycle_\w+=yes/.test(way))total.cycle+=size;
   }
   return total;
@@ -128,11 +142,23 @@ export function withoutSpurs(data){
   const length=Number(props['track-length']);
   return {features:[{geometry:{coordinates:kept.map(i=>coords[i])},properties:{...props,messages,voicehints:hints.sort((a,b)=>a[0]-b[0]),'track-length':length>0?length*(1-lost/total):undefined}}]};
 }
-async function routed(values,signal,{tidy=value=>value}={}){
-  const {ok,status,text}=await load(link(ROUTER,{format:'geojson',alternativeidx:0,timode:2,...values}),{signal,wait:40000,limit:2e7});
+const pause=(time,signal)=>new Promise((done,fail)=>{const timer=setTimeout(done,time);signal?.addEventListener('abort',()=>{clearTimeout(timer);fail(signal.reason);},{once:true});});
+async function routed(values,signal,{own,spare},{tidy=value=>value}={}){
+  const ask=chosen=>load(link(ROUTER,{format:'geojson',alternativeidx:0,timode:2,...values,...chosen}),{signal,wait:40000,limit:2e7}),read=({ok,text})=>ok&&text.trimStart().startsWith('{');
+  let answer=null,plain=false;
+  for(let tries=0;own&&tries<2&&!answer;tries++){
+    let id;try{id=await ourProfile();}catch{if(signal?.aborted)throw signal.reason;break;}
+    answer=await ask({profile:id,...own});
+    // A name the service has forgotten is asked for again.
+    if(!read(answer)&&(!answer.text.trim()||/profile/i.test(answer.text))){ours=null;answer=null;}
+  }
+  if(!answer){plain=Boolean(own);answer=await ask({profile:spare});}
+  // A busy service says so at once: one polite second try is enough.
+  if(!read(answer)&&/retry later|watchdog|killed/i.test(answer.text)){await pause(2000,signal);answer=await ask(own&&!plain?{profile:await ourProfile(),...own}:{profile:spare});}
+  const {ok,status,text}=answer;
   if(!ok||!text.trimStart().startsWith('{')){
     if(/not mapped|position/i.test(text))throw new Trouble('Un des points est trop loin d’une route ou d’un chemin. Déplacez-le un peu.');
-    if(status===429||status===503)throw new Trouble('Le service d’itinéraires est très demandé. Attendez une minute et réessayez.');
+    if(status===429||status===503||/retry later|watchdog|killed/i.test(text))throw new Trouble('Le service d’itinéraires est très demandé. Attendez une minute et réessayez.');
     throw new Trouble('Aucun itinéraire trouvé entre ces points.');
   }
   let data,route;
@@ -141,22 +167,48 @@ async function routed(values,signal,{tidy=value=>value}={}){
   let at=0;const raw=data.features[0].geometry.coordinates.map(([lon,lat])=>({lon,lat}));
   const along=raw.map((point,i)=>({dist:at+=i?haversine(raw[i-1],point):0}));
   for(const point of along)point.dist*=route.distance/(at||1);
-  return {...route,turns:turnsOf(data,along),ways:waysOf(data)};
+  return {...route,turns:turnsOf(data,along),ways:waysOf(data),plain};
 }
-export const planRoute=(stops,bike,style,{signal}={})=>routed({lonlats:stops.map(place).join('|'),profile:profileFor(bike,style)},signal);
+// A route stays in Switzerland. When the best way leaves it, the border around is sent as a line that cannot be crossed.
+const lineOf=points=>fence(points).map(line=>line.map(([lon,lat])=>lon.toFixed(5)+','+lat.toFixed(5)).join(',')).join('|');
+async function athome(stops,first,signal,chosen,options){
+  let seen=[...stops,...first.points];
+  for(let tries=0;tries<2;tries++){
+    const route=await routed({lonlats:stops.map(place).join('|'),polylines:lineOf(seen)},signal,chosen,options);
+    if(!goesAbroad(route.points))return {...route,kept:true};
+    seen=[...seen,...route.points];
+  }
+  throw new Trouble('Aucun itinéraire trouvé qui reste en Suisse. Déplacez un point ou ajoutez une étape.');
+}
+export async function planRoute(stops,bike,taste,{signal}={}){
+  if(!stops.every(inside))throw new Trouble('Un des points est hors de Suisse. Déplacez-le de ce côté de la frontière.');
+  const chosen=profileFor(bike,taste),route=await routed({lonlats:stops.map(place).join('|')},signal,chosen);
+  if(!goesAbroad(route.points))return route;
+  try{return await athome(stops,route,signal,chosen);}
+  catch(error){if(signal?.aborted||/demandé|Suisse/.test(error.message))throw error;throw new Trouble('Aucun itinéraire trouvé qui reste en Suisse. Déplacez un point ou ajoutez une étape.');}
+}
 
 // Three directions, one after the other, to stay gentle with a free service.
-export async function planLoops(start,target,bike,style,{signal,turn=0,onRoute}={}){
-  const found=[],scale=5.6;let trouble=null;
-  for(const part of [0,120,240]){
-    const loop=size=>routed({lonlats:place(start),profile:profileFor(bike,style),engineMode:4,direction:Math.round(part+turn)%360,roundTripDistance:Math.round(Math.min(30000,Math.max(300,size)))},signal,{tidy:withoutSpurs});
+export async function planLoops(start,target,bike,taste,{signal,turn=0,onRoute}={}){
+  if(!inside(start))throw new Trouble('Le départ est hors de Suisse. Déplacez-le de ce côté de la frontière.');
+  const found=[],scale=5.6,chosen=profileFor(bike,taste);let trouble=null;const began=Date.now();
+  // Near the border some directions have no room: three others may be tried.
+  for(const part of [0,120,240,60,180,300]){
+    if(part>=60&&part%120&&found.length||found.length&&Date.now()-began>25000)break;
+    const loop=async size=>{
+      const round=await routed({lonlats:place(start),engineMode:4,direction:Math.round(part+turn)%360,roundTripDistance:Math.round(Math.min(30000,Math.max(300,size)))},signal,chosen,{tidy:withoutSpurs});
+      if(!goesAbroad(round.points))return round;
+      const by=anchors(round.points);if(by.length<2)throw new Trouble('Pas assez de place ici pour une boucle qui reste en Suisse. Choisissez une distance plus courte ou un autre départ.');
+      return athome([start,...by,start],round,signal,chosen,{tidy:withoutSpurs});
+    };
     try{
       let route=await loop(target/scale);
-      const ratio=route.distance/target;
-      // Hills and lakes change the length: one correction is enough.
-      if(ratio<.78||ratio>1.25){
-        const second=await loop(target/scale/ratio).catch(error=>{if(signal?.aborted)throw error;return null;});
-        if(second&&Math.abs(second.distance-target)<Math.abs(route.distance-target))route=second;
+      // Hills, lakes and wishes change the length: it is corrected twice at most.
+      for(let tries=0,size=target/scale,last=route;tries<(route.kept?1:2)&&Math.abs(route.distance/target-1)>.22;tries++){
+        size*=Math.min(2,Math.max(.5,target/last.distance));
+        last=await loop(size).catch(error=>{if(signal?.aborted)throw error;return null;});
+        if(!last)break;
+        if(Math.abs(last.distance-target)<Math.abs(route.distance-target))route=last;
       }
       if(route.ways.ferry>0||route.distance<target*.4||route.distance>target*2||found.some(other=>alike(other,route)))continue;
       found.push(route);onRoute?.(route);
@@ -240,7 +292,9 @@ export async function closuresNear(route,{signal}={}){
     const spots=flat(geometry?.coordinates??geometry?.geometries?.flatMap(part=>part.coordinates)??[]).filter(point=>Number.isFinite(point?.[0])),step=Math.ceil(spots.length/60);
     if(seen.has(id)||!spots.some(([lon,lat],i)=>i%step===0&&near(route,lon,lat).gap<80))return [];
     seen.add(id);
-    return [{title:plain(p?.title_fr??'Itinéraire cyclable'),type:plain(p?.sperrungen_type_fr??'Fermeture'),text:plain(p?.abstract_fr??''),when:plain(p?.duration_fr??'')}];
+    const own=name=>p?.[name+'_'+language()]||p?.[name+'_fr'];
+    // Read when shown: the language may change in the meantime.
+    return [{get title(){return plain(own('title')??'Itinéraire cyclable');},get type(){return plain(own('sperrungen_type')??'Fermeture');},get text(){return plain(own('abstract')??'');},get when(){return plain(own('duration')??'');}}];
   });
 }
 // The official routes under a point of the map.

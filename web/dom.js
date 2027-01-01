@@ -1,8 +1,10 @@
 // Small helpers to build the page without any HTML text.
+import {say,language,locale} from './lang.js';
 export const $=id=>document.getElementById(id);
 
+const SPOKEN=new Set(['aria-label','title','placeholder','label']);
 // French keeps its double punctuation on the line of the word before.
-const french=text=>text.replace(/ (?=[?!:;%»])/g,'\u00a0');
+const french=text=>language()!=='fr'?text:text.replace(/ (?=[?!:;%»])/g,'\u00a0');
 export function make(tag,props,...children){
   const element=document.createElement(tag);
   for(const [name,value] of Object.entries(typeof props==='string'?{class:props}:props??{})){
@@ -10,14 +12,19 @@ export function make(tag,props,...children){
     if(name.startsWith('on'))element.addEventListener(name.slice(2),value);
     else if(name==='class')element.className=value;
     else if(name==='value')element.value=value;
-    else element.setAttribute(name,value===true?'':value);
+    else element.setAttribute(name,value===true?'':SPOKEN.has(name)?say(value):value);
   }
-  element.append(...children.flat(3).filter(child=>child!==null&&child!==undefined&&child!==false).map(child=>typeof child==='string'?french(child):child));
+  element.append(...children.flat(3).filter(child=>child!==null&&child!==undefined&&child!==false).map(child=>typeof child==='string'?french(say(child)):child));
   return element;
 }
 
+// A name someone typed stays as it is. Only the names BikeView gives by itself follow the language.
+const GIVEN=new Set(['Mon vélo','Mon vélo électrique','Mon vélo 45','Balade','Balade importée']);
+export const named=name=>document.createTextNode(GIVEN.has(name)?say(name):name);
+
 const ICONS={
-  close:['M6 6l12 12M18 6 6 18'],back:['M15 5l-7 7 7 7'],next:['M9 5l7 7-7 7'],plus:['M12 5v14M5 12h14'],
+  globe:['M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z','M4 12h16M12 4q-7 8 0 16 7-8 0-16'],look:['M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z','M12 4v16M12 8h5M12 12h7M12 16h5'],lock:['M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3'],info:['M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z','M12 11v5M12 8v.1'],folder:['M4 7h6l2 2.500h8V19H4z'],motor:['M13 3 6 13h5l-1 8 8-11h-5z'],road:['M8 4 4 20M16 4l4 16M12 5v2.500M12 11v3M12 17.500v2.500'],scale:['M5 8h14l1.500 12h-17zM9 8a3 3 0 1 1 6 0'],
+  close:['M6 6l12 12M18 6 6 18'],back:['M15 5l-7 7 7 7'],next:['M9 5l7 7-7 7'],plus:['M12 5v14M5 12h14'],minus:['M5 12h14'],
   loop:['M19 12a7 7 0 1 1-2.2-5.1','M17 3v4h-4'],way:['M6 19a2 2 0 1 0 0-.1M18 5a2 2 0 1 0 0-.1','M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7'],
   here:['M20 4 4 11l7 2 2 7z'],search:['M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15.5 15.5 20 20'],
   battery:['M4 8h14v8H4zM20.5 11v2','M7 11v2M10 11v2'],climb:['M3 18l6-9 4 5 3-4 5 8z'],time:['M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z','M12 8v4l3 2'],
@@ -45,14 +52,24 @@ export function svg(tag,props={},...children){
 // Replaces the content, leaving out what does not apply.
 export const fill=(element,...children)=>element.replaceChildren(...children.flat(3).filter(child=>child!==null&&child!==undefined&&child!==false));
 
-// A row of choices where one is pressed.
+// A row of choices where one is pressed. The mark slides to the choice, also when the page was drawn again meanwhile.
+const marks=new Map();
 export function segments(label,options,value,choose){
-  const row=make('div',{class:'segments'+(options.length>4?' many':''),role:'group','aria-label':label});
-  const draw=chosen=>{for(const button of row.children)button.setAttribute('aria-pressed',String(button.dataset.value===String(chosen)));};
-  row.append(...options.map(([key,text,mark])=>make('button',{type:'button','data-value':key,onclick(){draw(key);choose(key);}},mark&&icon(mark),text)));
-  draw(value);
+  const columns=Math.min(4,options.length),rows=Math.ceil(options.length/columns),slider=make('i','slider'),row=make('div',{class:'segments',role:'group','aria-label':label},slider),buttons=[];
+  row.style.setProperty('--columns',columns);row.style.setProperty('--rows',rows);
+  const put=at=>{slider.hidden=at<0;slider.style.setProperty('--x',at%columns);slider.style.setProperty('--y',Math.floor(at/columns));};
+  const draw=chosen=>{const at=options.findIndex(([key])=>String(key)===String(chosen));buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===at)));put(at);return at;};
+  buttons.push(...options.map(([key,text,mark])=>make('button',{type:'button','data-value':key,onclick(){if(this.getAttribute('aria-pressed')==='true')return;marks.set(label,{at:buttons.findIndex(one=>one.getAttribute('aria-pressed')==='true'),time:Date.now()});draw(key);choose(key);}},mark&&icon(mark),text)));
+  row.append(...buttons);
+  const at=draw(value),last=marks.get(label);
+  if(last&&last.at!==at&&last.at>=0&&last.at<options.length&&Date.now()-last.time<250){put(last.at);requestAnimationFrame(()=>requestAnimationFrame(()=>put(at)));}
   return row;
 }
+// A setting that is on or off, and a row that opens a page.
+export function toggle(label,on,change,note){
+  return make('button',{type:'button',class:'row toggle',role:'switch','aria-checked':String(on),onclick(){const next=this.getAttribute('aria-checked')!=='true';this.setAttribute('aria-checked',String(next));change(next);}},make('span','text',make('strong',null,label),note&&make('small',null,note)),make('i'));
+}
+export const opener=(mark,label,value,onclick)=>make('button',{type:'button',class:'row opener',onclick},icon(mark),make('strong',null,label),value&&make('small',null,value),icon('next'));
 export const field=(label,input,note)=>make('label','field',make('span',null,label),input,note&&make('small',null,note));
 export const head=(title,...actions)=>make('header','head',make('h2',null,title),actions);
 export const iconButton=(name,label,onclick,props)=>make('button',{type:'button',class:'icon','aria-label':label,title:label,onclick,...props},icon(name));
@@ -60,21 +77,21 @@ export const iconButton=(name,label,onclick,props)=>make('button',{type:'button'
 let hide=0;
 export function toast(message,action){
   const box=$('toast'),button=$('toast-action');
-  clearTimeout(hide);$('toast-text').textContent=message;
-  button.hidden=!action;button.textContent=action?.label??'';
+  clearTimeout(hide);$('toast-text').textContent=french(say(message));
+  button.hidden=!action;button.textContent=say(action?.label??'');
   button.onclick=()=>{box.classList.remove('on');action?.run();};
   box.classList.add('on');hide=setTimeout(()=>box.classList.remove('on'),action?8000:4200);
 }
 export function ask(title,text,label='Continuer'){
   return new Promise(done=>{
     const dialog=$('ask');
-    $('ask-title').textContent=title;$('ask-text').textContent=text;$('ask-yes').textContent=label;
+    $('ask-title').textContent=french(say(title));$('ask-text').textContent=french(say(text));$('ask-yes').textContent=say(label);
     dialog.returnValue='';dialog.onclose=()=>done(dialog.returnValue==='yes');
     dialog.showModal();
   });
 }
 
-const number=(value,digits=0)=>new Intl.NumberFormat('fr-CH',{maximumFractionDigits:digits,minimumFractionDigits:digits}).format(value);
+const number=(value,digits=0)=>new Intl.NumberFormat(locale(),{maximumFractionDigits:digits,minimumFractionDigits:digits}).format(value);
 export const km=metres=>number(metres/1000,metres<9950?1:0)+' km';
 export const metres=value=>number(Math.round(value))+' m';
 export const num=number;
@@ -82,8 +99,8 @@ export function duration(seconds){
   const minutes=Math.max(1,Math.round(seconds/60)),hours=Math.floor(minutes/60);
   return hours?`${hours} h ${String(minutes%60).padStart(2,'0')}`:`${minutes} min`;
 }
-export const clock=date=>date.toLocaleTimeString('fr-CH',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Zurich'});
-export const day=date=>date.toLocaleDateString('fr-CH',{weekday:'short',day:'numeric',month:'short',timeZone:'Europe/Zurich'});
+export const clock=date=>date.toLocaleTimeString(locale(),{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Zurich'});
+export const day=date=>date.toLocaleDateString(locale(),{weekday:'short',day:'numeric',month:'short',timeZone:'Europe/Zurich'});
 
 // Only our own scripts may be started as workers.
 const own=url=>{const full=new URL(url,location.href);if(full.origin!==location.origin)throw TypeError('Foreign script');return full.href;};

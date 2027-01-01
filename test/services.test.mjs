@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {sortPlaces,turnsOf,profileFor,withoutSpurs} from '../web/services.js';
+import {sortPlaces,turnsOf,profileFor,withoutSpurs,waysOf} from '../web/services.js';
 const at=(label,origin,lat=46.9,lon=7.1)=>({attrs:{label,origin,lat,lon}});
 test('the town comes before the middle of its commune, without motorway exits',()=>{
   const list=sortPlaces([at('<b>Murten (FR)</b>','gg25'),at('<i>Sortie</i> <b>Murten</b> (FR) - Murten','gazetteer'),at('<i>Lieu</i> <b>Murten Morat</b> (FR) - Murten','gazetteer'),at('<b>Murten</b>','gazetteer',40)]);
@@ -11,7 +11,7 @@ test('turns are read, damaged ones skipped',()=>{
   const data={features:[{properties:{voicehints:[[1,2,0,50,-90],[2,0,3,50,10],[9,1,0,1,90],null,[1,1,0,5,170]]}}]},along=[{dist:0},{dist:100},{dist:200}];
   assert.deepEqual(turnsOf(data,along).map(({icon,dist})=>icon+dist),['left100','round200','turn100']);
 });
-test('fast e-bikes never use the profiles of small paths',()=>{for(const style of ['calm','balanced','direct'])assert.match(profileFor({kind:'e45',type:'mtb'},style),/^fastbike/);});
+test('fast e-bikes never use the profiles of small paths',()=>{for(const quiet of ['away','calm','direct'])for(const ground of ['any','paved','natural']){const {own,spare}=profileFor({kind:'e45',type:'mtb'},{quiet,ground});assert.equal(own,undefined);assert.match(spare,/^fastbike/);}});
 
 test('a neighbour that shares a first word does not take the place of the town',()=>{
   const list=sortPlaces([at('<b>La Chaux-de-Fonds (NE)</b>','gg25'),at('<b>La Sagne</b> (NE) - La Sagne','gazetteer'),at('<b>La Chaux-de-Fonds</b> (NE) - La Chaux-de-Fonds','gazetteer',47.1)]);
@@ -34,4 +34,15 @@ test('a there and back to a far point is cut from a loop, with its turns and its
 test('the small lobe of an eight stays',()=>{
   const p=[[7,47],[7.01,47],[7.014,47],[7.014,47.003],[7.01,47.003],[7.01,47],[7.01,46.98],[7,46.98],[7,47]];
   const data={features:[{geometry:{coordinates:p},properties:{}}]};assert.equal(withoutSpurs(data),data);
+});
+
+test('each wish changes what is asked, with a stand-in from the service',()=>{
+  const bike={kind:'e25',type:'trekking'},asked=(quiet,ground)=>Object.values(profileFor(bike,{quiet,ground}).own).join();
+  assert.deepEqual([asked('direct','any'),asked('calm','paved'),asked('away','natural')],['0,0','1,1','2,2']);
+  assert.equal(profileFor(bike,{quiet:'away',ground:'natural'}).spare,'gravel');
+  assert.equal(profileFor({kind:'muscle',type:'mtb'},{quiet:'calm',ground:'natural'}).spare,'mtb');
+});
+test('roads with cars and field tracks are counted apart',()=>{
+  const data={features:[{properties:{messages:[['Distance','WayTags'],['100','highway=tertiary surface=asphalt'],['50','highway=secondary cycleway:right=track'],['30','highway=track tracktype=grade1'],['20','highway=residential']]}}]};
+  const {cars,field}=waysOf(data);assert.deepEqual([cars,field],[100,30]);
 });

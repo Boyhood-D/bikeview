@@ -1,7 +1,7 @@
 // Runs before the first paint, so a chosen theme never flashes.
 (()=>{
   const root=document.documentElement,system=matchMedia('(prefers-color-scheme: dark)'),still=matchMedia('(prefers-reduced-motion: reduce)');
-  const choices={theme:['auto','light','dark'],motion:['auto','full','reduced'],text:['normal','large'],voice:['off','on'],awake:['off','on'],overlay:['off','on']};
+  const choices={theme:['auto','light','dark'],motion:['auto','full','reduced'],text:['normal','large'],opening:['on','off'],line:['slope','ground'],lang:['auto','fr','de','it','en'],voice:['off','on'],awake:['off','on'],overlay:['off','on']};
   const settings=Object.fromEntries(Object.entries(choices).map(([name,values])=>[name,values[0]]));
   try{
     const raw=localStorage.getItem('bikeview-settings'),kept=raw?.length<4096?JSON.parse(raw):null;
@@ -16,9 +16,16 @@
     if(was&&was!==root.dataset.theme)dispatchEvent(new Event('themechange'));
   }
   system.addEventListener('change',apply);still.addEventListener('change',apply);apply();
-  window.bikeviewSettings={get:name=>settings[name],set(name,value){
+  // The opening never plays during a ride: the rider only wants to see the map.
+  let riding=false;try{riding=localStorage.getItem('bikeview-riding')!==null;}catch{}
+  if(settings.opening==='on'&&root.dataset.motion==='full'&&!riding)root.classList.add('opening');
+  // Until someone chooses, the language is the first one of the device that the page speaks.
+  const language=()=>settings.lang!=='auto'?settings.lang:(navigator.languages??[navigator.language]).map(name=>String(name).toLowerCase().replace(/^gsw/,'de').slice(0,2)).find(name=>choices.lang.includes(name))??'en';
+  if(language()!=='fr')root.classList.add('translating');
+  window.bikeviewSettings={language,get:name=>settings[name],set(name,value){
     if(!choices[name]?.includes(value))return;
     settings[name]=value;apply();
     try{localStorage.setItem('bikeview-settings',JSON.stringify(settings));}catch{}
+    if(name==='line')dispatchEvent(new CustomEvent('linechange',{detail:value}));
   }};
 })();

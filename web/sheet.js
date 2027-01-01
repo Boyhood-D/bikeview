@@ -1,9 +1,10 @@
 // The panel: a sheet dragged between three heights on a phone, a fixed column elsewhere.
 // The drag and its resistance come from RailView.
+import {say} from './lang.js';
 import {$} from './dom.js';
 
 export function createSheet({onChange}){
-  const panel=$('panel'),grip=$('grip'),scroller=$('scroller'),tools=document.querySelector('.tools');
+  const panel=$('panel'),grip=$('grip'),scroller=$('scroller'),tools=document.querySelector('.tools'),legend=$('legend');
   const isSheet=()=>getComputedStyle(grip).display!=='none';
   let stop='half',offset=0,drag=null;
   const calm=()=>document.documentElement.dataset.motion==='reduced';
@@ -14,7 +15,7 @@ export function createSheet({onChange}){
   function place(value){
     offset=value;panel.style.transform=`translateY(${value}px)`;
     const open=1-value/Math.max(1,offsets().half);
-    tools.style.opacity=Math.max(0,Math.min(1,1-open*2.2));tools.style.visibility=open>.46?'hidden':'';
+    tools.style.opacity=Math.max(0,Math.min(1,1-open*2.2));tools.style.visibility=open>.46?'hidden':'';legend.style.opacity=tools.style.opacity;legend.style.visibility=tools.style.visibility;
   }
   function tell(){
     if(isSheet()){const all=offsets();onChange({left:28,right:80,top:44,bottom:panel.offsetHeight-Math.max(all[stop],all.half)+96});}
@@ -23,11 +24,11 @@ export function createSheet({onChange}){
   function set(next,{instant=false}={}){
     stop=next;drag=null;
     panel.classList.remove('dragging');
-    if(!isSheet()){panel.style.transform=tools.style.cssText='';scroller.style.paddingBottom='';panel.classList.remove('full');tell();return;}
+    if(!isSheet()){panel.style.transform=tools.style.cssText=legend.style.cssText='';scroller.style.paddingBottom='';panel.classList.remove('full');tell();return;}
     panel.classList.toggle('full',next==='full');panel.classList.toggle('instant',instant||calm());
     const target=offsets()[next];
     place(target);scroller.style.paddingBottom=`calc(${target+100}px + env(safe-area-inset-bottom))`;
-    grip.setAttribute('aria-expanded',String(next!=='peek'));grip.setAttribute('aria-label',next==='full'?'Réduire le panneau':'Agrandir le panneau');
+    grip.setAttribute('aria-expanded',String(next!=='peek'));grip.setAttribute('aria-label',say(next==='full'?'Réduire le panneau':'Agrandir le panneau'));
     tell();
   }
   function move(x,y,time){

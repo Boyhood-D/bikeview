@@ -51,3 +51,8 @@ test('a long straight with known ends keeps its heights, a hole does not, and GP
   const back=fromGpx(toGpx('x',blind))
   assert.equal(back.heights,false)
 })
+test('each ground knows where it ends, and streets without a surface are taken as sealed',()=>{
+  const r=route([[7,47,400],[7,47.02,400]],{'track-length':'1000',messages:[['WayTags','Distance'],['highway=residential','300'],['surface=asphalt','200'],['highway=track tracktype=grade3','400'],['highway=path','100']]})
+  assert.deepEqual(r.grounds,[{to:500,kind:'paved'},{to:900,kind:'gravel'},{to:1000,kind:'unknown'}])
+  assert.deepEqual(r.surfaces,{paved:.5,gravel:.4,rough:0,unknown:.1})
+})

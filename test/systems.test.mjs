@@ -19,3 +19,58 @@ test('nothing given means the usual value, not the smallest',()=>{
   for(const name of ['weight','factor'])assert.equal(plain[name],usual[name]);assert.deepEqual(plain.battery,usual.battery);assert.equal(usual.battery.wh,500);
 });
 test('every motor has a Tour mode',()=>{for(const {modes} of Object.values(DRIVES))assert.ok(modes.tour);});
+
+test('saved Bosch identifiers and system groups',async()=>{
+  const {drivesBySystem,driveOf}=await import('../web/systems.js')
+  for(const drive of ['unknown','active','activeplus','performance','sx','cx','cargo','speed']){
+    const kind=drive==='speed'?'e45':'e25'
+    assert.equal(bike({drive,kind}).drive,drive)
+  }
+  const old=bike({drive:'cargo',kind:'e45'})
+  assert.equal(old.drive,'cargo')
+  assert.equal(driveOf(old),DRIVES.cargospeed)
+  assert.equal(new Map(drivesFor('e45')).get('cargo').system,'system2')
+  for(const kind of ['e25','e45']){
+    const groups=drivesBySystem(kind)
+    assert.deepEqual(groups.map(g=>g.drives[0][1].system),['smart','system2','classic',null])
+    assert.deepEqual(groups.flatMap(g=>g.drives).sort(),drivesFor(kind).sort())
+    for(const {title,drives} of groups){
+      assert.ok(title && drives.length)
+      for(const [id,d] of drives){
+        assert.ok(d.detail && d.kinds.includes(kind))
+        if(id!=='unknown')assert.ok(d.torque>0 && d.power>0)
+      }
+    }
+  }
+})
+test('generation-specific support and mode availability',async()=>{
+  const {support,modeText,modeName}=await import('../web/systems.js')
+  for(const [drive,mode,value] of [
+    ['classic','sport',1.7],['classicspeed','sport',1.8],['active3','turbo',2.5],
+    ['activeplus3','sport',1.8],['performance3','eco',.55],['cx2','tour',1.2],
+    ['cx4','turbo',3.4],['cxrace','race',4],['sx','sprint',2.8],['px','cargo',4]
+  ])assert.equal(support({system:'bosch',drive,mode}),value)
+  for(const [id,d] of Object.entries(DRIVES)){
+    for(const [mode,ratio] of Object.entries(d.modes)){
+      assert.ok(modeText(mode) && modeName(mode) && ratio>0)
+      if(mode==='race')assert.match(id,/^cx(race|r)(boost)?$/)
+      if(mode==='limit')assert.ok(d.kinds.includes('e45') && d.system==='smart')
+      if(mode==='sprint')assert.match(id,/^(sx|hub)/)
+    }
+  }
+  assert.equal(DRIVES.cx.modes.race,undefined)
+  assert.ok(DRIVES.cx.modes.emtbplus && DRIVES.active.modes.ecoplus)
+  assert.equal(DRIVES.active.modes.emtb,undefined)
+  assert.ok(DRIVES.classic.approx && DRIVES.cx2.approx)
+})
+test('battery capacities include both mounts and PowerMore separately',async()=>{
+  const {BATTERIES,EXTRAS}=await import('../web/systems.js')
+  const packs=new Map(BATTERIES)
+  assert.equal(packs.size,BATTERIES.length)
+  for(const name of ['PowerPack 300 Rack','PowerPack 545 Frame','PowerPack 725 Frame',
+    'PowerPack 500','PowerTube 720','CompactTube 400','PowerTube 400']){
+    assert.equal(packs.get(name),Number(name.match(/\d+/)[0]))
+  }
+  assert.deepEqual(EXTRAS,[['PowerMore 250',250]])
+  assert.ok(!packs.has('PowerMore 250'))
+})

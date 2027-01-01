@@ -62,3 +62,71 @@ test('exactly 15 percent reserve is ok, zero is tight',()=>{
   assert.equal(estimate({battery:{wh:high/.85,health:1}}).verdict,'ok')
   assert.equal(estimate({battery:{wh:high,health:1}}).verdict,'tight')
 })
+
+const close=(value,target)=>assert.ok(Math.abs(value-target)<.01,`${value} ≠ ${target}`)
+const climb={distance:1000,points:[{dist:0,lat:47,lon:7,ele:400},{dist:1000,lat:47.009,lon:7,ele:700}]}
+function watts(drive,level,kind='e25',system='bosch',mode='turbo'){
+  const trip=ride(climb,{...bike,kind,drive,system,mode},{...rider,level})
+  return trip.motorWh*3600*.79/trip.seconds
+}
+test('climbing assistance respects rider input, crank torque and peak power',()=>{
+  close(watts('cx',2),340)
+  close(watts('active',2),40*70*Math.PI/30)
+  close(watts('sx',4),60*90*Math.PI/30)
+  close(watts('active3',4),290)
+  close(watts('cargo',4,'e25','bosch','cargo'),600)
+  close(watts('cxboost',2),600)
+  close(watts('cxboost',4),750)
+  close(watts('speed',2,'e45'),340)
+  close(watts('unknown',4),250)
+  close(watts('cx',4,'e25','other'),250)
+  close(watts('speed',4,'e45','other'),500)
+})
+test('Limit cuts assistance at 25 km/h on a Speed',()=>{
+  const flat={...climb,points:climb.points.map(p=>({...p,ele:400}))}
+  const kmh=mode=>ride(flat,{...bike,kind:'e45',system:'bosch',drive:'speed',mode},rider).legs[0].speed*3.6
+  assert.ok(kmh('limit')<=25 && kmh('tour')>25)
+})
+test('extra Wh share health and temperature losses and count for calibration',()=>{
+  const extended={...bike,battery:{wh:500,extra:250,health:.8}}
+  const single={...bike,battery:{wh:750,health:.8}}
+  close(estimate(extended,{temp:5}).usable,540)
+  assert.deepEqual(reach(extended,rider),reach(single,rider))
+  close(reach(extended,rider).likely/reach(bike,rider).likely,1.2)
+  close(learn(1,100,20,extended),1.05)
+})
+test('PX Eco on flat pavement is close to the published 720 Wh range',()=>{
+  const px={...bike,system:'bosch',drive:'px',mode:'eco',battery:{wh:720,health:1}}
+  const km=reach(px,{weight:75,level:2},{climbPerKm:0}).likely
+  assert.ok(Math.abs(km-185)<185*.1)
+})
+
+const hillAndFlat={distance:2000,surfaces:{paved:.5,gravel:.5},
+  points:[400,480,480].map((ele,i)=>({...route.points[i],ele}))}
+test('the same gravel slows the climb more than the flat',()=>{
+  const run=(first,last)=>ride({...hillAndFlat,grounds:[{to:1000,kind:first},{to:2000,kind:last}]},bike,rider)
+  const hill=run('gravel','paved'), flat=run('paved','gravel')
+  assert.ok(hill.seconds>flat.seconds)
+  assert.ok(hill.legs[0].motorWh>flat.legs[0].motorWh)
+  assert.ok(hill.legs[1].motorWh<flat.legs[1].motorWh)
+  // On the flat the motor supplies more of the extra work near the assistance cutoff.
+  assert.ok(flat.motorWh>hill.motorWh)
+})
+test('uniform stretches preserve ride and battery totals',()=>{
+  for (const kind of ['paved','gravel','rough','unknown']) {
+    const old={...route,surfaces:{[kind]:1}}
+    const mapped={...old,grounds:[{to:375,kind},{to:route.distance,kind}]}
+    assert.deepEqual(ride(mapped,bike,rider),ride(old,bike,rider))
+    assert.deepEqual(battery(mapped,bike,rider),battery(old,bike,rider))
+  }
+})
+test('legacy averages and multiple surface boundaries per segment',()=>{
+  const old=ride(hillAndFlat,bike,rider)
+  close(old.seconds,460.364)
+  close(old.motorWh,29.332)
+  const run=grounds=>ride({...hillAndFlat,grounds},bike,rider)
+  assert.deepEqual(run([{to:2000,kind:'unknown'}]),old)
+  // Each kilometre has 500 m of gravel, with a paved stretch spanning the summit.
+  const grounds=[{to:125,kind:'paved'},{to:625,kind:'gravel'},{to:1500,kind:'paved'},{to:2000,kind:'gravel'}]
+  assert.deepEqual(run(grounds),old)
+})

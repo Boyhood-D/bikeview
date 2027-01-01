@@ -1,5 +1,5 @@
 import {bearing} from './route.js'
-import {support as supportOf} from './systems.js'
+import {DRIVES,driveOf,support as supportOf} from './systems.js'
 
 const bikes = {
   city:[.009,.7], trekking:[.008,.62], road:[.005,.4],
@@ -12,10 +12,28 @@ const STOPS=1
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x))
 const tempOf=h=>Number.isFinite(h?.temp)?clamp(h.temp,-50,55):15
 
-function resistance(bike,surfaces={}) {
-  const [rolling,area]=bikes[bike.type] ?? bikes.trekking
-  const {gravel=0,rough=0,unknown=0}=surfaces
-  return {area,rolling:rolling*(1+.7*gravel+1.8*rough+.4*unknown)}
+const penalties={paved:0,gravel:.7,rough:1.8,unknown:.4}
+
+// Both lists run in distance order. Keep the current stretch across segment boundaries.
+function rollingFor(base,{grounds,surfaces={}}) {
+  if (!grounds?.length || (grounds.length===1 && grounds[0].kind==='unknown' &&
+      (surfaces.paved || surfaces.gravel || surfaces.rough))) {
+    // Older saved rides can have a single unknown stretch added on reload.
+    const {gravel=0,rough=0,unknown=0}=surfaces
+    const average=base*(1+penalties.gravel*gravel+penalties.rough*rough+penalties.unknown*unknown)
+    return ()=>average
+  }
+  let i=0
+  return (from,to)=>{
+    let extra=0, at=from
+    while (at<to) {
+      while (i<grounds.length && grounds[i].to<=at) i++
+      const end=Math.min(to,grounds[i]?.to??to)
+      extra+=(end-at)*penalties[grounds[i]?.kind??'unknown']
+      at=end
+    }
+    return base*(1+extra/(to-from))
+  }
 }
 
 // The forecast is given 10 metres up; near the ground, where a rider sits, the wind is weaker.
@@ -70,9 +88,14 @@ export function timesOf({legs}) {
   }
 }
 
-function segment(force,drag,wind,limit,power,support,cutoff) {
+function segment(force,drag,wind,limit,power,support,cutoff,boost,hub) {
   const demand=v=>v*(force+drag*(v+wind)*Math.abs(v+wind))/.95
-  const available=v=>power+support*clamp((cutoff-v)*3.6,0,1)
+  const available=v=>{
+    // A rear hub turns at wheel speed, independently of pedal cadence.
+    const wheelLimit=hub?hub.torque*v/.35:Infinity
+    const assist=Math.min(v<=15/3.6?boost:support,wheelLimit)
+    return power+assist*clamp((cutoff-v)*3.6,0,1)
+  }
   let lo=0, hi=limit
   for (let n=0;n<24;n++) {
     const v=(lo+hi)/2
@@ -87,13 +110,22 @@ function segment(force,drag,wind,limit,power,support,cutoff) {
 
 export function ride(route,bike,rider,{hours=[],start}={}) {
   const {points}=route
-  const {area,rolling}=resistance(bike,route.surfaces)
+  const [base,area]=bikes[bike.type] ?? bikes.trekking
+  const rolling=rollingFor(base,route)
   const mass=bike.weight+rider.weight+(rider.luggage??0)
   const power=[70,100,135,170][rider.level-1]??100
   const fast=bike.kind==='e45'
   const ratio=supportOf(bike)
-  const support=bike.kind==='muscle'?0:Math.min(fast?500:250,power*ratio*(fast?1.55:1))
-  const efficiency=({mid:.79,rear:.76,front:.73})[bike.motor]??.79
+  const drive=driveOf(bike)
+  const hub=drive===DRIVES.hub?drive:null
+  const cadence=[60,70,80,90][rider.level-1]??70
+  const ceiling=drive?.power?Math.min(drive.power,hub?Infinity:drive.torque*cadence*Math.PI/30):0
+  const support=bike.kind==='muscle'?0:ceiling?Math.min(ceiling,power*ratio)
+    :Math.min(fast?500:250,power*ratio*(fast?1.55:1))
+  const boost=support && drive?.boost && ratio===4
+    ?Math.min(ceiling,power*6):support
+  const cutoff=fast && !(drive?.modes?.limit && bike.mode==='limit')?45/3.6:25/3.6
+  const efficiency=({mid:.79,rear:.76,front:.73})[hub?'rear':bike.motor]??.79
   const factor=clamp(bike.factor??1,.6,1.6)
   const initial=+(new Date(start??hours[0]?.time??0))
   const placed=hours.length>0&&hours.every(h=>Number.isFinite(h.dist)&&Number.isFinite(h.wind)&&Number.isFinite(h.windFrom))
@@ -111,16 +143,16 @@ export function ride(route,bike,rider,{hours=[],start}={}) {
     const wind=Number.isFinite(h?.wind)&&Number.isFinite(h.windFrom)
       ? clamp(h.wind,0,200)/3.6*GROUND*Math.cos((h.windFrom-heading)*Math.PI/180):0
     const density=1.225*Math.exp(-(a.ele+b.ele)/17000)*288.15/(273.15+tempOf(h))
-    const force=mass*9.80665*(rolling+(b.ele-a.ele)/length)
+    const force=mass*9.80665*(rolling(a.dist,b.dist)+(b.ele-a.ele)/length)
     const limit=(turn>=100?12:turn>=55?20:turn>=30?30:fast?50:40)/3.6
-    const result=segment(force,density*area/2,wind,limit,power,support,(fast?45:25)/3.6)
+    const result=segment(force,density*area/2,wind,limit,power,support,cutoff,boost,hub)
     const duration=length/result.speed
     const wh=result.motor*duration/3600/efficiency*factor
     seconds+=duration
     riderWh+=result.rider*duration/3600
     motorWh+=wh
     // Display and lights all along, and getting back to speed after each stop.
-    const pace=Math.min(result.speed,(fast?45:25)/3.6)
+    const pace=Math.min(result.speed,cutoff)
     const restart=mass*pace*pace/2/.95/3600*STOPS*length/1000*support/(power+support)/efficiency
     const extraWh=support?(AUXILIARY*duration/3600+restart)*factor:0
     legs.push({dist:b.dist,speed:result.speed,motorWh:wh,extraWh})
@@ -129,6 +161,8 @@ export function ride(route,bike,rider,{hours=[],start}={}) {
   return {seconds,riderWh,motorWh,legs}
 }
 
+const capacity=bike=>(bike.battery.wh+(bike.battery.extra??0))*bike.battery.health
+
 export function battery(route,bike,rider,conditions={}) {
   if (bike.kind==='muscle') return null
   const {motorWh,legs,seconds}=ride(route,bike,rider,conditions)
@@ -136,7 +170,7 @@ export function battery(route,bike,rider,conditions={}) {
   const hours=conditions.hours??[]
   const end=+new Date(conditions.start??hours[0]?.time??0)+seconds*1000
   const cold=hours.reduce((t,h)=>+new Date(h.time)>end?t:Math.min(t,tempOf(h)),15)
-  const usable=bike.battery.wh*bike.battery.health*clamp(1-(15-cold)*.01,.65,1)
+  const usable=capacity(bike)*clamp(1-(15-cold)*.01,.65,1)
   if (!(usable>0 && Number.isFinite(usable))) throw Error('Capacité de batterie inconnue')
   const low=likely*.85, high=likely*1.2
   const remaining=wh=>100*(1-wh/usable)
@@ -167,6 +201,6 @@ export function reach(bike,rider,{climbPerKm=10,temp=15}={}) {
 
 export function learn(factor=1,predictedWh,usedPercent,bike) {
   if (!bike.battery || !(predictedWh>0 && usedPercent>0 && usedPercent<=100)) return factor
-  const target=factor*bike.battery.wh*bike.battery.health*usedPercent/100/predictedWh
+  const target=factor*capacity(bike)*usedPercent/100/predictedWh
   return target>=.6 && target<=1.6 ? .75*factor+.25*target : factor
 }

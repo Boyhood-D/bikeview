@@ -9,7 +9,7 @@ const browser=process.argv[2],icons=fileURLToPath(new URL('../web/icons/',import
 if(!browser)throw Error('Give the path of a browser');
 const folder=await mkdtemp(join(tmpdir(),'bikeview-icons-')),svg=await readFile(join(icons,'icon.svg'),'utf8');
 // Phones round the corners themselves; a maskable icon keeps its drawing inside the safe circle.
-const square=svg.replace('rx="15" ','').replace('H15A15 15 0 0 1 0 49z','H0z').replace('v7a15 15 0 0 1-15 15','v22'),safe=square.replace('viewBox="0 0 64 64"','viewBox="-6 -6 76 76"').replace('<rect width="64" height="64"','<rect x="-6" y="-6" width="76" height="76"').replace('<path d="M0 47 13 39','<path d="M-6 50 0 47 13 39').replace('v22H0z','l6 3v25H-6z');
+const square=svg.replace('rx="15" ','').replace('V49a15 15 0 0 1-15 15H15A15 15 0 0 1 0 49z','V64H0z'),safe=square.replace('viewBox="0 0 64 64"','viewBox="-8 -8 80 80"').replace('<rect width="64" height="64"','<rect x="-8" y="-8" width="80" height="80"').replace('M0 45.500Q32 40 64 45.500V64H0z','M-8 46.500Q32 39 72 46.500V72H-8z');
 try{
   for(const [name,size,drawing] of [['icon-192.png',192,svg],['icon-512.png',512,svg],['icon-maskable.png',512,safe],['apple-touch-icon.png',180,square]]){
     const page=join(folder,'icon.html');

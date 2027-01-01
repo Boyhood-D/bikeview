@@ -1,3 +1,4 @@
+import {locale} from './lang.js'
 export function clothing(hours,bike,rider,{night=false}={}) {
   const wear=[], carry=[], alerts=[]
   const valid=hours.filter(h=>Number.isFinite(h?.feels)||Number.isFinite(h?.temp))
@@ -42,7 +43,7 @@ export function suggest(rides,level) {
   const mean=(key,fallback)=>recent.length?recent.reduce((s,r)=>s+(Number.isFinite(r[key])?r[key]:0),0)/recent.length:fallback
   const distance=Math.round(mean('distance',level*10000)*(recent.length?1.05:1)/100)*100
   const climb=Math.round(mean('ascent',level*100))
-  return {distance,climb,text:'Visez environ '+(distance/1000).toLocaleString('fr-CH')+' km et '+climb+' m de montée à allure confortable. Écourtez si besoin.'}
+  return {distance,climb,text:'Visez environ '+(distance/1000).toLocaleString(locale())+' km et '+climb+' m de montée à allure confortable. Écourtez si besoin.'}
 }
 
 export function rules(bike) {

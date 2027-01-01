@@ -26,3 +26,7 @@ test('GPX: tracks before routes, separate tracks refused, heights told',()=>{
   assert.equal(fromGpx(track).heights,true);
   assert.equal(fromGpx(`<trkseg>${pt('trkpt',47)}${pt('trkpt',47.01)}</trkseg>`).heights,false);
 });
+test('grounds are kept in order, and an older ride says it does not know',()=>{
+  assert.deepEqual(cleanRide(ride()).route.grounds,[{to:760,kind:'unknown'}]);
+  assert.deepEqual(cleanRide(ride({grounds:[{to:300,kind:'paved'},{to:200,kind:'gravel'},{to:500,kind:'lava'},null,{to:9e9,kind:'rough'}]})).route.grounds,[{to:300,kind:'paved'},{to:760,kind:'rough'}]);
+});

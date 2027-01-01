@@ -8,6 +8,8 @@ const SWISS=[[5.95,45.82],[10.5,47.81]];
 // One hue that deepens with the climb. Flat ground and descents stay neutral.
 export const SLOPES=[{from:-Infinity,label:'Plat ou descente',light:'#4d6475',dark:'#a9bccb'},{from:3,label:'3 à 6 %',light:'#e88a1c',dark:'#c56a22'},{from:6,label:'6 à 10 %',light:'#bd5408',dark:'#f29a4b'},{from:10,label:'Plus de 10 %',light:'#742c04',dark:'#ffd7a8'}];
 export const slopeClass=percent=>SLOPES.findLastIndex(({from})=>percent>=from);
+// What is under the wheels: three hues told apart by everyone, and a broken line wherever it is not sealed.
+export const GROUNDS={paved:{label:'Goudronné',light:'#1a5fb4',dark:'#3d86dd'},gravel:{label:'Gravier',light:'#12a085',dark:'#1fb894'},rough:{label:'Terre, herbe ou pavés',light:'#a01f73',dark:'#c9408f'},unknown:{label:'Non renseigné',light:'#6b7780',dark:'#93a1ab'}};
 const dark=()=>document.documentElement.dataset.theme==='dark',calm=()=>document.documentElement.dataset.motion==='reduced';
 
 // The night version of the official style: the same hues with their lightness turned over.
@@ -39,12 +41,12 @@ const nothing={type:'FeatureCollection',features:[]};
 export async function createMap({onPick,onMove,onTrouble}){
   setTrustedTypesPolicy?.({createScriptURL:url=>policy.createScriptURL(url)});
   setWorkerUrl(new URL('./vendor/maplibre-gl-worker.mjs',import.meta.url).href);
-  let shown={routes:nothing,empty:nothing},overlay=false,room={left:40,right:40,top:60,bottom:60},me=null,pins=[],ready=false;
+  let shown={routes:nothing,empty:nothing},overlay=false,room={left:40,right:40,top:60,bottom:60},me=null,pins=[],ready=false,mode='slope',drawn=null,growing=0;
   const empty={version:8,sources:{},layers:[{id:'background',type:'background',paint:{'background-color':dark()?'#182027':'#eef1f2'}}]};
   const map=new Base({container:$('map'),style:await style().catch(()=>{onTrouble();return empty;}),bounds:SWISS,fitBoundsOptions:{padding:24},maxBounds:[[3.5,44.6],[13,49]],minZoom:6,maxZoom:18,attributionControl:false,pitchWithRotate:false,dragRotate:false,
     transformRequest:url=>HOSTS.some(host=>url.startsWith(host))||url.startsWith(location.origin+'/')||url.startsWith('blob:')?{url}:{url:location.origin+'/blocked'}});
   map.touchZoomRotate.disableRotation();map.keyboard.disableRotation();
-  const colour=()=>['match',['get','slope'],...SLOPES.flatMap((slope,i)=>[i,slope[dark()?'dark':'light']]),'#888'];
+  const shade=()=>dark()?'dark':'light',colour=()=>['match',['get','tone'],...SLOPES.flatMap((slope,i)=>['s'+i,slope[shade()]]),...Object.entries(GROUNDS).flatMap(([kind,ground])=>[kind,ground[shade()]]),'#888'];
   function layers(){
     if(map.getSource('routes'))return;
     map.addSource('cycling',{type:'raster',tiles:['https://wmts.geo.admin.ch/1.0.0/ch.astra.veloland/default/current/3857/{z}/{x}/{y}.png'],tileSize:256,minzoom:8,maxzoom:18,bounds:[5.9,45.8,10.55,47.85]});
@@ -53,7 +55,10 @@ export async function createMap({onPick,onMove,onTrouble}){
     const line={'line-cap':'round','line-join':'round'},width=(a,b)=>['interpolate',['linear'],['zoom'],8,a,15,b];
     map.addLayer({id:'others',type:'line',source:'routes',filter:['==',['get','main'],false],layout:line,paint:{'line-color':dark()?'#7f95a5':'#71889a','line-width':width(2.5,5),'line-opacity':.75}});
     map.addLayer({id:'casing',type:'line',source:'routes',filter:['==',['get','main'],true],layout:line,paint:{'line-color':dark()?'#0b1014':'#ffffff','line-width':width(7,13)}});
-    map.addLayer({id:'route',type:'line',source:'routes',filter:['==',['get','main'],true],layout:line,paint:{'line-color':colour(),'line-width':width(4,8)}});
+    const tone=(...names)=>['all',['get','main'],['in',['get','tone'],['literal',names]]];
+    map.addLayer({id:'route',type:'line',source:'routes',filter:['all',['get','main'],['!',['in',['get','tone'],['literal',['gravel','rough']]]]],layout:line,paint:{'line-color':colour(),'line-width':width(4,8)}});
+    map.addLayer({id:'route-gravel',type:'line',source:'routes',filter:tone('gravel'),layout:{'line-join':'round'},paint:{'line-color':colour(),'line-width':width(4,8),'line-dasharray':[2.200,.7]}});
+    map.addLayer({id:'route-rough',type:'line',source:'routes',filter:tone('rough'),layout:{'line-join':'round'},paint:{'line-color':colour(),'line-width':width(4,8),'line-dasharray':[.8,.6]}});
     map.addLayer({id:'empty',type:'line',source:'empty',layout:{'line-cap':'butt'},paint:{'line-color':dark()?'#0b1014':'#ffffff','line-width':width(1.6,3),'line-dasharray':[1.5,1.5]}});
     map.addLayer({id:'hit',type:'line',source:'routes',filter:['==',['get','main'],false],paint:{'line-color':'#000','line-width':24,'line-opacity':0}});
   }
@@ -68,7 +73,9 @@ export async function createMap({onPick,onMove,onTrouble}){
   const fit=(points,instant)=>{
     if(!points.length)return;
     let [w,s,e,n]=[180,90,-180,-90];for(const {lon,lat} of points){w=Math.min(w,lon);e=Math.max(e,lon);s=Math.min(s,lat);n=Math.max(n,lat);}
-    const box=map.getContainer(),padding={...room};
+    const box=map.getContainer(),padding={...room},key=$('legend');
+    // The route starts below the key of its colours.
+    if(!key.hidden)padding.top=Math.max(padding.top,key.offsetTop+key.offsetHeight+22);
     if(padding.top+padding.bottom>box.clientHeight-90)padding.bottom=Math.max(20,box.clientHeight-90-padding.top);
     map.fitBounds([[w,s],[e,n]],{padding,maxZoom:15.5,duration:instant||calm()?0:700});
   };
@@ -76,26 +83,55 @@ export async function createMap({onPick,onMove,onTrouble}){
     // Slopes are read over about 100 metres, so that one noisy point does not colour the line.
     const features=[],points=route.points;
     if(!main)return [{type:'Feature',properties:{main,index},geometry:{type:'LineString',coordinates:points.map(({lon,lat})=>[lon,lat])}}];
+    if(mode==='ground'){
+      // Cut where the ground changes; the two stretches share the point where they meet.
+      let at=0,line=[];
+      for(const {to,kind} of route.grounds??[{to:Infinity,kind:'unknown'}]){
+        line=line.length?[line.at(-1)]:[];
+        while(at<points.length&&points[at].dist<=to+.5){line.push([points[at].lon,points[at].lat]);at++;}
+        if(at<points.length){const a=points[Math.max(0,at-1)],b=points[at],part=Math.max(0,Math.min(1,(to-a.dist)/(b.dist-a.dist||1)));line.push([a.lon+(b.lon-a.lon)*part,a.lat+(b.lat-a.lat)*part]);}
+        if(line.length>1)features.push({type:'Feature',properties:{main,index,tone:kind},geometry:{type:'LineString',coordinates:line}});
+      }
+      return features;
+    }
     let from=0,line=null,last=-1;
     for(let i=1;i<points.length;i++){
       if(points[i].dist-points[from].dist<100&&i<points.length-1)continue;
       const slope=slopeClass(100*(points[i].ele-points[from].ele)/Math.max(1,points[i].dist-points[from].dist)),part=points.slice(from,i+1).map(({lon,lat})=>[lon,lat]);
       if(slope===last)line.push(...part.slice(1));
-      else{line=part;last=slope;features.push({type:'Feature',properties:{main,index,slope},geometry:{type:'LineString',coordinates:line}});}
+      else{line=part;last=slope;features.push({type:'Feature',properties:{main,index,tone:'s'+slope},geometry:{type:'LineString',coordinates:line}});}
       from=i;
     }
     return features;
   }
+  // The line is drawn from the start to the end, as it will be ridden.
+  function trace(){
+    const {features}=shown.routes,main=features.filter(({properties})=>properties.main),size=main.reduce((sum,{geometry})=>sum+geometry.coordinates.length,0),began=performance.now()+220;
+    let last=-1;
+    const step=now=>{
+      const part=Math.max(0,Math.min(1,(now-began)/950)),eased=part<.5?4*part**3:1-(2-2*part)**3/2,count=Math.ceil(size*eased);
+      if(count-last>size/60||part===1){
+        last=count;let left=count;const visible=[];
+        for(const feature of main){if(left<2)break;const line=feature.geometry.coordinates;visible.push(line.length<=left?feature:{...feature,geometry:{type:'LineString',coordinates:line.slice(0,left)}});left-=line.length;}
+        map.getSource('routes')?.setData(part===1?shown.routes:{type:'FeatureCollection',features:visible});
+      }
+      if(part<1)growing=requestAnimationFrame(step);else map.getSource('empty')?.setData(shown.empty);
+    };
+    map.getSource('routes')?.setData(nothing);map.getSource('empty')?.setData(nothing);growing=requestAnimationFrame(step);
+  }
   const api={
     map,
+    // Slope or ground: the same line, told in another way.
+    tell(next){mode=next;if(drawn)api.routes(drawn.routes,drawn.chosen,{emptyAt:drawn.emptyAt,move:false});},
+    country(){const a=map.project([5.956,47.808]),b=map.project([10.492,45.818]);return {left:a.x,top:a.y,width:b.x-a.x,height:b.y-a.y};},
     pad(next){room=next;},
     fit,
-    routes(routes,chosen,{emptyAt=null,move=true}={}){
-      const route=routes[chosen];
+    routes(routes,chosen,{emptyAt=null,move=true,grow=false}={}){
+      const route=routes[chosen];drawn={routes,chosen,emptyAt};cancelAnimationFrame(growing);
       shown={routes:{type:'FeatureCollection',features:routes.flatMap((one,i)=>segments(one,i===chosen,i))},
         empty:route&&emptyAt!==null?{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:route.points.filter(({dist})=>dist>=emptyAt).map(({lon,lat})=>[lon,lat])}}:nothing};
       if(shown.empty.geometry?.coordinates.length<2)shown.empty=nothing;
-      map.getSource('routes')?.setData(shown.routes);map.getSource('empty')?.setData(shown.empty);
+      if(grow&&route&&!calm()&&!document.hidden)trace();else{map.getSource('routes')?.setData(shown.routes);map.getSource('empty')?.setData(shown.empty);}
       if(route&&move)fit(route.points);
     },
     pins(places){

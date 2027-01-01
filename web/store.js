@@ -1,5 +1,5 @@
 import {climb} from './route.js';
-import {DRIVES,BATTERIES,modesOf} from './systems.js';
+import {DRIVES,BATTERIES,EXTRAS,driveOf,modesOf} from './systems.js';
 
 // Everything stays on the device: small things in localStorage, rides and photos in IndexedDB.
 const KEY='bikeview-';
@@ -48,6 +48,7 @@ export async function erase(){
 // What is read back is checked: an old or damaged copy never breaks the page.
 const between=(value,low,high,fallback)=>value===null||value===undefined||value===''?fallback:Number.isFinite(value=Number(value))?Math.min(high,Math.max(low,value)):fallback;
 const among=(value,list)=>list.includes(value)?value:list[0];
+const GROUNDS=['paved','gravel','rough','unknown'];
 export const KINDS=['e25','e45','muscle'],TYPES=['trekking','city','road','gravel','mtb','cargo'],MOTORS=['mid','rear','front'];
 export function cleanBike(bike){
   const kind=among(bike?.kind,KINDS),powered=kind!=='muscle',bosch=powered&&bike?.system==='bosch';
@@ -56,13 +57,20 @@ export function cleanBike(bike){
   return {
     id:typeof bike?.id==='string'&&bike.id.length<80?bike.id:crypto.randomUUID(),name:String(bike?.name??'').trim().slice(0,40)||'Mon vélo',kind,type:among(bike?.type,TYPES),
     weight:between(bike?.weight,5,80,powered?24:13),factor:between(bike?.factor,.6,1.6,1),
-    system,drive,battery:powered?{wh,model,health:between(bike?.battery?.health,.5,1,1)}:null,
-    motor:powered?bosch?'mid':among(bike?.motor,MOTORS):null,mode:Object.hasOwn(modesOf({system,drive}),bike?.mode)?bike.mode:'tour',
+    system,drive,battery:powered?{wh,model,health:between(bike?.battery?.health,.5,1,1),extra:driveOf({system,kind,drive})?.system==='smart'?EXTRAS.find(([,size])=>size===bike.battery?.extra)?.[1]??0:0}:null,
+    motor:powered?bosch?'mid':among(bike?.motor,MOTORS):null,mode:Object.hasOwn(modesOf({system,kind,drive}),bike?.mode)?bike.mode:'tour',
   };
 }
 const title=value=>String(value??'').trim().slice(0,80)||'Balade',ident=value=>typeof value==='string'&&value.length>0&&value.length<80;
 // Only the sentences BikeView writes itself may be shown and read aloud on the road.
-const TURN=/^(Au rond-point, sortie \d{1,2}|Faites demi-tour|(Légèrement|Serrez|Tournez) à (gauche|droite))$/,MARKS=['left','right','turn','round'];
+const TURN=/^(Au rond-point, sortie \d{1,2}|Faites demi-tour|(Légèrement|Serrez|Virage serré|Tournez) à (gauche|droite))$/,MARKS=['left','right','turn','round'];
+// Rides kept by an older version have no place for each ground: they show it as not known.
+function cleanGrounds(list,end){
+  const kept=[];let at=0;
+  for(const {to,kind} of (Array.isArray(list)?list:[]).slice(0,20000).filter(Boolean))if(Number.isFinite(to)&&to>at&&GROUNDS.includes(kind)){at=Math.min(end,to);kept.push({to:at,kind});}
+  if(at<end-1)kept.push({to:end,kind:'unknown'});
+  return kept;
+}
 export function cleanRide(ride){
   const from=ride?.route?.points;if(!ident(ride?.id)||!Array.isArray(from)||from.length<2||from.length>60000)return null;
   const points=[];
@@ -71,9 +79,9 @@ export function cleanRide(ride){
     if(![lon,lat,ele,dist].every(Number.isFinite)||lon<5.5||lon>11||lat<45.5||lat>48||Math.abs(ele)>10000||dist<0||points.length&&dist<=points.at(-1).dist)return null;
     points.push({lon,lat,ele,dist});
   }
-  const {surfaces,ways,turns,heights}=ride.route,end=points.at(-1).dist,part=value=>between(value,0,1,0),size=value=>between(value,0,end,0);
+  const {surfaces,ways,turns,heights,grounds}=ride.route,end=points.at(-1).dist,part=value=>between(value,0,1,0),size=value=>between(value,0,end,0);
   return {id:ride.id,name:title(ride.name),date:between(ride.date,0,1e14,Date.now()),route:{points,distance:end,heights:heights!==false,...climb(points),
-    surfaces:{paved:part(surfaces?.paved),gravel:part(surfaces?.gravel),rough:part(surfaces?.rough),unknown:part(surfaces?.unknown??1)},ways:{path:size(ways?.path),main:size(ways?.main),cycle:size(ways?.cycle)},
+    surfaces:{paved:part(surfaces?.paved),gravel:part(surfaces?.gravel),rough:part(surfaces?.rough),unknown:part(surfaces?.unknown??1)},ways:{path:size(ways?.path),main:size(ways?.main),cycle:size(ways?.cycle),cars:size(ways?.cars),field:size(ways?.field)},grounds:cleanGrounds(grounds,end),
     turns:(Array.isArray(turns)?turns:[]).filter(turn=>Number.isFinite(turn?.dist)&&turn.dist>=0&&turn.dist<=end&&MARKS.includes(turn.icon)&&typeof turn.text==='string'&&TURN.test(turn.text)).map(({dist,icon,text})=>({dist,icon,text})).sort((a,b)=>a.dist-b.dist)}};
 }
 export function cleanLog(ride){

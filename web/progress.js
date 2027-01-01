@@ -3,6 +3,7 @@ import {$,make,icon,segments,head,iconButton,km,metres,duration,num} from './dom
 import {state,all,read,write} from './store.js';
 import {WORKOUTS,plan} from './training.js';
 import {cat} from './mascot.js';
+import {say} from './lang.js';
 import {suggest} from './advice.js';
 
 const KIT={none:'Sans matériel',trainer:'Home-trainer',bands:'Élastiques'};
@@ -25,17 +26,17 @@ export function createProgress({onPlan}){
         make('ul','rows',rows.map(({day,workoutId,text})=>{const workout=WORKOUTS.find(({id})=>id===workoutId),words=make('span','text',make('strong',null,workout?.name??(workoutId==='ride'?'Balade':'Repos')),make('small',null,workout?`${day}, ${Math.round(workout.minutes)} min`:workoutId==='ride'?`${day}. ${text}`:day));
           return make('li',null,workout?make('button',{type:'button',class:'row',onclick:()=>open(workout)},words,icon('next')):make('div','row',words));}))),
       make('div','section',make('h3',null,'Entraînements à la maison'),segments('Matériel',[['all','Tous'],['none',KIT.none],['trainer',KIT.trainer]],kit,value=>{kit=value;draw();}),
-        make('ul','rows',shown.map(workout=>make('li',null,make('button',{type:'button',class:'row',onclick:()=>open(workout)},make('span','text',make('strong',null,workout.name),make('small',null,`${Math.round(workout.minutes)} min, ${KIT[workout.kit].toLowerCase()}${workout.level>level?', un cran au-dessus de votre niveau':''}`)),icon('next')))))),
+        make('ul','rows',shown.map(workout=>make('li',null,make('button',{type:'button',class:'row',onclick:()=>open(workout)},make('span','text',make('strong',null,workout.name),make('small',null,`${Math.round(workout.minutes)} min, ${KIT[workout.kit]}${workout.level>level?', un cran au-dessus de votre niveau':''}`)),icon('next')))))),
       make('div','section',make('h3',null,'Mieux rouler'),TIPS.map(([name,text])=>make('details',null,make('summary',null,name),make('div',null,make('p','note',text))))),
       make('p','note','Ces conseils sont généraux. En cas de douleur, de maladie ou de longue pause, demandez l’avis d’un médecin avant de reprendre.'),
     ].filter(Boolean));
   }
   function open(workout){
     dialog.replaceChildren(make('div','head',make('h2',{id:'workout-title'},workout.name),iconButton('close','Fermer',()=>dialog.close())),
-      make('p',null,workout.goal),make('p','note',`${Math.round(workout.minutes)} minutes, ${KIT[workout.kit].toLowerCase()}`),
+      make('p',null,workout.goal),make('p','note',`${Math.round(workout.minutes)} minutes, ${KIT[workout.kit]}`),
       make('button',{type:'button',class:'main-action',onclick:()=>run(workout)},icon('play'),'Commencer'),
       make('ul','rows',workout.steps.map(({name,seconds,tip})=>make('li',null,make('div','row',make('span','text',make('strong',null,name),make('small',null,tip)),make('b',null,clock(seconds)))))),
-      make('p','note',make('a',{href:workout.source,target:'_blank',rel:'noopener noreferrer'},`Source : ${new URL(workout.source).hostname.replace('www.','')}`)));
+      make('p','note',make('a',{href:workout.source,target:'_blank',rel:'noopener noreferrer'},say('Source : {0}',new URL(workout.source).hostname.replace('www.','')))));
     if(!dialog.open)dialog.showModal();
     dialog.scrollTop=0;
   }
@@ -47,10 +48,10 @@ export function createProgress({onPlan}){
     const now=()=>playing?Math.max(0,ends-Date.now()):left;
     function show(){
       const step=workout.steps[index],rest=now();
-      time.textContent=clock(Math.ceil(rest/1000));if(name.textContent!==step.name)name.textContent=step.name;tip.textContent=step.tip;
-      next.textContent=workout.steps[index+1]?`Ensuite : ${workout.steps[index+1].name}`:'Dernière étape';
+      time.textContent=clock(Math.ceil(rest/1000));if(name.textContent!==say(step.name))name.textContent=say(step.name);tip.textContent=say(step.tip);
+      next.textContent=workout.steps[index+1]?say('Ensuite : {0}',say(workout.steps[index+1].name)):say('Dernière étape');
       bar.style.width=100*(workout.steps.slice(0,index).reduce((sum,{seconds})=>sum+seconds,0)+step.seconds-rest/1000)/total+'%';
-      toggle.replaceChildren(icon(playing?'pause':'play'),playing?'Pause':'Reprendre');
+      toggle.replaceChildren(icon(playing?'pause':'play'),say(playing?'Pause':'Reprendre'));
     }
     function move(by){
       const over=playing?Math.min(0,ends-Date.now()):0;

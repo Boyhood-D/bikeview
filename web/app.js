@@ -1,6 +1,6 @@
 // Puts the map, the panel and the pages together.
 import {$,policy,toast} from './dom.js';
-import {state} from './store.js';
+import {state,read} from './store.js';
 import {createMap} from './map.js';
 import {createSheet} from './sheet.js';
 import {createPlan} from './plan.js';
@@ -8,9 +8,14 @@ import {createBikes} from './bikes.js';
 import {createRides} from './rides.js';
 import {createProgress} from './progress.js';
 import {createFollow} from './follow.js';
-import {createSettings,firstNotice} from './settings.js';
+import {createSettings} from './settings.js';
+import {createWelcome} from './welcome.js';
+import {legend} from './legend.js';
+import {swap} from './motion.js';
+import {say,setLanguage} from './lang.js';
+import {relegend} from './legend.js';
 
-const settings=window.bikeviewSettings,status=(text='')=>{$('status').textContent=text;$('status').hidden=!text;};
+const settings=window.bikeviewSettings,status=(text='')=>{$('status').textContent=say(text);$('status').hidden=!text;};
 let pages=null,follow=null,tab='plan',before='plan';
 
 const map=await createMap({
@@ -24,21 +29,28 @@ const map=await createMap({
   onTrouble:()=>status(navigator.onLine?'Le fond de carte ne répond pas':'Hors ligne, sans fond de carte'),
 });
 const sheet=createSheet({onChange:room=>map.pad(room)});
+const ORDER=['plan','rides','progress','bikes','settings'],tabs=document.querySelector('.tabs');
 function goTo(next){
+  const from=$('view-'+tab),to=$('view-'+next),same=next===tab,side=ORDER.indexOf(next)>=ORDER.indexOf(tab)?1:-1;
   if(next!=='settings')before=next;
+  const change=()=>{
+    for(const view of document.querySelectorAll('.view:not(.gone)'))view.hidden=view!==to;
+    if(next==='bikes'||next==='settings')pages[next].home();else if(next!=='plan')pages[next].draw();else pages.plan.refresh();
+  };
   tab=next;
-  for(const view of document.querySelectorAll('.view'))view.hidden=view.id!=='view-'+next;
-  for(const button of document.querySelectorAll('.tabs button'))button.dataset.tab===next?button.setAttribute('aria-current','page'):button.removeAttribute('aria-current');
-  if(next==='bikes')pages.bikes.home();else if(next!=='plan')pages[next].draw();else pages.plan.refresh();
+  for(const button of tabs.querySelectorAll('button'))button.dataset.tab===next?button.setAttribute('aria-current','page'):button.removeAttribute('aria-current');
+  tabs.style.setProperty('--at',Math.min(3,ORDER.indexOf(before)));tabs.classList.toggle('elsewhere',next==='settings');
+  if(same)change();else swap(to,change,{side,from});
   $('scroller').scrollTop=0;if(sheet.stop()==='peek')sheet.set('half');
 }
-follow=createFollow({map,sheet,onEnd(){if(tab!=='plan')pages[tab].draw?.();}});
+follow=createFollow({map,sheet,onEnd(){if(!pages.plan.busy())legend(null);if(tab!=='plan')pages[tab].draw?.();}});
+const welcome=createWelcome({onDone(mode,id){pages.plan.again();if(mode==='bike')pages.bikes.show(id);}});
 pages={
-  plan:createPlan({map,sheet,goTo,onSaved(){},onFollow:trip=>follow.start(trip)}),
-  bikes:createBikes(),
+  plan:createPlan({map,sheet,goTo,onWelcome:()=>welcome.start(read('notice',0)?'bike':'first'),onSaved(){},onFollow:trip=>follow.start(trip)}),
+  bikes:createBikes({onAdd:()=>welcome.start('bike')}),
   rides:createRides({onOpen:ride=>pages.plan.openSaved(ride),onPlan:()=>goTo('plan')}),
   progress:createProgress({onPlan(distance){pages.plan.wish(distance);goTo('plan');}}),
-  settings:createSettings({onClose:()=>goTo(before),onErase:()=>location.reload()}),
+  settings:createSettings({onClose:()=>goTo(before),onErase:()=>location.reload(),onTour:()=>welcome.start('tour'),onLanguage:speak}),
 };
 document.querySelector('.tabs').addEventListener('click',({target})=>{const next=target.closest('[data-tab]')?.dataset.tab;if(next)goTo(next);});
 $('open-settings').addEventListener('click',()=>{goTo(tab==='settings'?before:'settings');sheet.set('full');});
@@ -47,9 +59,25 @@ $('locate').addEventListener('click',()=>{if(tab==='plan'&&state.bike&&!pages.pl
 function overlay(on){settings.set('overlay',on?'on':'off');$('cycling').setAttribute('aria-pressed',String(on));map.overlay(on);}
 $('cycling').addEventListener('click',()=>{const on=settings.get('overlay')!=='on';overlay(on);toast(on?map.close?'Itinéraires de La Suisse à vélo affichés.':'Approchez la carte pour voir les itinéraires de La Suisse à vélo.':'Itinéraires officiels masqués.');});
 overlay(settings.get('overlay')==='on');
+// Another language: the page is written again. During a ride it starts again, and the ride comes back at its place.
+function speak(code){settings.set('lang',code);if(follow.on){location.reload();return;}setLanguage(settings.language());if(!navigator.onLine)status('Hors ligne');pages.plan.again();relegend();sheet.set(sheet.stop());}
+addEventListener('linechange',({detail})=>map.tell(detail));map.tell(settings.get('line'));
 addEventListener('online',()=>status());addEventListener('offline',()=>status('Hors ligne'));if(!navigator.onLine)status('Hors ligne');
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tab==='plan')pages.plan.refresh();});
 sheet.set('half',{instant:true});
-if(!await follow.resume())firstNotice();
+// The opening leaves once the map is there: the drawn country lands on the real one.
+async function enter(){
+  const intro=$('intro'),root=document.documentElement;
+  if(!root.classList.contains('opening')){intro.remove();return;}
+  const until=performance.now(),tap=new Promise(done=>intro.addEventListener('pointerdown',done,{once:true}));
+  await Promise.race([new Promise(done=>setTimeout(done,Math.max(0,2650-until))),tap]);
+  const country=$('intro-map'),box=country.getBoundingClientRect(),there=map.country();
+  root.classList.add('entering');root.classList.remove('opening');intro.classList.add('leaving');
+  if(there.width>60)country.animate([{transform:'none'},{transform:`translate(${there.left-box.left}px,${there.top-box.top}px) scale(${there.width/box.width})`}],{duration:900,easing:'cubic-bezier(.65,0,.2,1)',fill:'forwards'});
+  setTimeout(()=>{intro.remove();root.classList.remove('entering');},1000);
+}
+const resumed=await follow.resume();
+if(resumed){document.documentElement.classList.remove('opening');$('intro').remove();legend(follow.route);}
+else enter().then(()=>{if(!read('notice',0))welcome.start(state.bikes.length?'rules':'first');});
 navigator.storage?.persist?.().catch(()=>{});
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register(policy.createScriptURL('sw.js')).catch(()=>{});

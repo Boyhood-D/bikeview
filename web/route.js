@@ -128,34 +128,44 @@ function makePoints(coords,length) {
   return result
 }
 
+// What is under the wheels. Without a surface in OpenStreetMap, a street is taken as sealed and a track is read by its grade.
+function groundOf(tags) {
+  const surface=tags.match(/\bsurface=([^\s]+)/)?.[1], grade=tags.match(/\btracktype=grade(\d)/)?.[1]
+  if (surface) return /^(asphalt|paved|concrete(:.+)?|paving_stones|sett|chipseal)$/.test(surface) ? 'paved'
+    : /^(gravel|fine_gravel|compacted|pebblestone|unpaved)$/.test(surface) ? 'gravel'
+    : /^(ground|dirt|earth|mud|sand|grass|grass_paver|clay|rock|stone|cobblestone|wood|woodchips)$/.test(surface) ? 'rough' : 'unknown'
+  if (grade) return grade==='1' ? 'paved' : grade>'3' ? 'rough' : 'gravel'
+  return /\bhighway=(residential|living_street|unclassified|cycleway|(primary|secondary|tertiary|trunk)(_link)?)\b/.test(tags) ? 'paved' : 'unknown'
+}
+// The same answer twice: the share of each ground, and where each stretch ends along the way.
 function surfaces(messages,distance) {
-  const totals={paved:0,gravel:0,rough:0,unknown:0}
-  if (!Array.isArray(messages)||!Array.isArray(messages[0])) return {...totals,unknown:1}
+  const totals={paved:0,gravel:0,rough:0,unknown:0}, grounds=[]
+  if (!Array.isArray(messages)||!Array.isArray(messages[0])) return {surfaces:{...totals,unknown:1},grounds:[{to:distance,kind:'unknown'}]}
   const d=messages[0].indexOf('Distance'), w=messages[0].indexOf('WayTags')
   let sum=0
   for (const row of messages.slice(1)) {
     const metres=Number(row?.[d])
     if (!Number.isFinite(metres)||metres<=0) continue
-    const tags=String(row[w])
-    const surface=tags.match(/\bsurface=([^\s]+)/)?.[1]
-    let type='unknown'
-    if (/^(asphalt|paved|concrete(:.+)?|paving_stones|chipseal)$/.test(surface) ||
-        (!surface && /\bhighway=(residential|primary|secondary|tertiary|living_street)\b/.test(tags))) type='paved'
-    else if (/^(gravel|fine_gravel|compacted|pebblestone|unpaved)$/.test(surface)) type='gravel'
-    else if (/^(ground|dirt|earth|mud|sand|grass|rock|cobblestone|woodchips)$/.test(surface)) type='rough'
-    totals[type]+=metres
+    const kind=groundOf(String(row[w]))
+    totals[kind]+=metres
     sum+=metres
+    if (grounds.at(-1)?.kind===kind) grounds.at(-1).to=sum
+    else grounds.push({to:sum,kind})
   }
-  totals.unknown+=Math.max(0,distance-sum)
-  for (const key of Object.keys(totals)) totals[key]/=Math.max(sum,distance)
-  return totals
+  // The table and the line are measured apart: a small gap is spread, a large one is not known.
+  const close=sum>=distance*.97, whole=close ? sum : distance
+  if (!close) grounds.push({to:distance,kind:'unknown'})
+  else for (const part of grounds) part.to*=distance/sum
+  totals.unknown+=whole-Math.min(whole,sum)
+  for (const key of Object.keys(totals)) totals[key]/=whole
+  return {surfaces:totals,grounds:grounds.length ? grounds : [{to:distance,kind:'unknown'}]}
 }
 
 export function parseRoute(geojson) {
   const feature=geojson?.features?.[0], props=feature?.properties ?? {}
   const points=makePoints(feature?.geometry?.coordinates,Number(props['track-length']))
   const distance=points.at(-1).dist
-  return {points,distance,heights:points.heights,...climb(points),surfaces:surfaces(props.messages,distance)}
+  return {points,distance,heights:points.heights,...climb(points),...surfaces(props.messages,distance)}
 }
 
 export function toGpx(name,{points,heights}) {

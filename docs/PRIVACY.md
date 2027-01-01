@@ -13,7 +13,9 @@ BikeView has no account, advertising or audience analytics. It stores your recor
 Your host sees requests for the app files. Each provider below also sees your IP address. Coordinates and searches in request URLs can appear in provider logs.
 
 - Viewing the map reveals the area and zoom level to federal map services. Search text, selected points and areas near the ride go to geo.admin.ch for places, stations, official routes and possible closures.
-- Planning sends stops or a loop start and routing options to brouter.de. A stop can be your precise position. [BRouter's policy](https://brouter.de/privacypolicy.html) describes two weeks of logs including coordinates and another ten days in hosting backups.
+- When a route needs BikeView’s custom profile, the browser posts [bike.txt](../web/bike.txt) to `https://brouter.de/brouter/profile` once per visit. This public text contains no personal data. The browser reuses the returned ID and can upload again if the service forgets it.
+- Planning sends stops or a loop start and routing options to brouter.de. A stop can be your precise position. Custom requests include the ID and two preferences, `profile:quiet` (Voitures, 0 Direct, 1 Calme, 2 Loin des voitures) and `profile:ground` (Revêtement, 0 Peu importe, 1 Goudronné, 2 Chemins). Standard profiles omit these parameters. Neither choice guarantees the actual traffic or surface. [BRouter's policy](https://brouter.de/privacypolicy.html) describes two weeks of logs including coordinates and another ten days in hosting backups.
+- When a route would leave Switzerland, the browser asks again and adds the pieces of national border around it as a line that cannot be crossed. This is public map data.
 - Open-Meteo receives route samples rounded to three decimal places with elevations. This can still identify an area. Reopening a saved or imported route online can trigger weather and nearby feature requests.
 - The worker never stores these third-party responses. Ordinary browser caching and provider retention depend on their own policies. See [sources and request details](SOURCES.md).
 
