@@ -16,6 +16,12 @@ export function near(points,position,limit){
   return {found,best};
 }
 
+// A place kept on the device is checked like everything else that is read back.
+export function cleanKept(kept){
+  const numbers='top low ridden covered from mark'.split(' '),last=kept?.last,sure=value=>typeof value==='number'&&Number.isFinite(value);
+  if(!kept||!numbers.every(name=>sure(kept[name]))||!(kept.dist===null||sure(kept.dist))||last&&!(sure(last.time)&&sure(last.position?.lon)&&sure(last.position?.lat)))return null;
+  return {last:last?{time:last.time,position:{lon:last.position.lon,lat:last.position.lat}}:null,dist:kept.dist,...Object.fromEntries(numbers.map(name=>[name,kept[name]]))};
+}
 const NAP=30;
 export function createTracker(route,{speed=5,kept=null}={}){
   const {points}=route,end=points.at(-1).dist,turns=route.turns??[];

@@ -26,7 +26,7 @@ const ICONS={
   globe:['M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z','M4 12h16M12 4q-7 8 0 16 7-8 0-16'],look:['M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z','M12 4v16M12 8h5M12 12h7M12 16h5'],lock:['M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3'],info:['M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z','M12 11v5M12 8v.1'],folder:['M4 7h6l2 2.500h8V19H4z'],motor:['M13 3 6 13h5l-1 8 8-11h-5z'],road:['M8 4 4 20M16 4l4 16M12 5v2.500M12 11v3M12 17.500v2.500'],scale:['M5 8h14l1.500 12h-17zM9 8a3 3 0 1 1 6 0'],
   close:['M6 6l12 12M18 6 6 18'],back:['M15 5l-7 7 7 7'],next:['M9 5l7 7-7 7'],plus:['M12 5v14M5 12h14'],minus:['M5 12h14'],
   loop:['M19 12a7 7 0 1 1-2.2-5.1','M17 3v4h-4'],way:['M6 19a2 2 0 1 0 0-.1M18 5a2 2 0 1 0 0-.1','M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7'],
-  here:['M20 4 4 11l7 2 2 7z'],search:['M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15.5 15.5 20 20'],
+  here:['M20 4 4 11l7 2 2 7z'],edit:['M5 19l1-4L16.500 4.500l3 3L9 18z','M14 7l3 3'],swap:['M8 4v15M4.500 15.500 8 19l3.500-3.500','M16 20V5M12.500 8.500 16 5l3.500 3.500'],sos:['M12 3 5 6v5.500c0 4.500 3 7.500 7 9.500 4-2 7-5 7-9.500V6z','M12 8.500v6M9 11.500h6'],phone:['M7 4h3l1.500 4-2 1.500a11 11 0 0 0 5 5l1.500-2 4 1.500v3a2 2 0 0 1-2 2A14 14 0 0 1 5 6a2 2 0 0 1 2-2z'],copy:['M9 9h10v11H9z','M5 15V4h10'],home:['M4 11.500 12 4l8 7.500','M6.500 9.500V20h11V9.500M10.500 20v-5.500h3V20'],pin:['M12 21s-6.500-6-6.500-11a6.500 6.500 0 0 1 13 0c0 5-6.500 11-6.500 11z','M12 8a2.200 2.200 0 1 0 0 4.400A2.200 2.200 0 0 0 12 8z'],install:['M12 4v11M8 11l4 4 4-4','M5 16v4h14v-4'],legs:['M4 15h3l2-8 4 12 2.500-7H20'],search:['M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15.5 15.5 20 20'],
   battery:['M4 8h14v8H4zM20.5 11v2','M7 11v2M10 11v2'],climb:['M3 18l6-9 4 5 3-4 5 8z'],time:['M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z','M12 8v4l3 2'],
   save:['M7 4h10v16l-5-4-5 4z'],share:['M12 15V4M8 8l4-4 4 4','M5 13v6h14v-6'],trash:['M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13'],
   bike:['M6 13a3.7 3.7 0 1 0 0 7.4A3.7 3.7 0 0 0 6 13zM18 13a3.7 3.7 0 1 0 0 7.4 3.7 3.7 0 0 0 0-7.4z','M6 16.7 9.5 9h6l2.5 7.7M9.5 9l3 7.7H6M12.500 16.700 15.500 9 14.500 6H17M8 6.500h3'],
@@ -71,8 +71,15 @@ export function toggle(label,on,change,note){
 }
 export const opener=(mark,label,value,onclick)=>make('button',{type:'button',class:'row opener',onclick},icon(mark),make('strong',null,label),value&&make('small',null,value),icon('next'));
 export const field=(label,input,note)=>make('label','field',make('span',null,label),input,note&&make('small',null,note));
-export const head=(title,...actions)=>make('header','head',make('h2',null,title),actions);
-export const iconButton=(name,label,onclick,props)=>make('button',{type:'button',class:'icon','aria-label':label,title:label,onclick,...props},icon(name));
+// The way back comes before the title, the other actions after it.
+export const head=(title,...actions)=>{const back=actions.flat().filter(one=>one?.classList?.contains('back'));return make('header','head',back,make('h2',null,title),actions.flat().filter(one=>!back.includes(one)));};
+export const iconButton=(name,label,onclick,props)=>make('button',{type:'button',class:name==='back'?'icon back':'icon','aria-label':label,title:label,onclick,...props},icon(name));
+// A few actions side by side, each with its picture and its name.
+export const deeds=(...list)=>make('div','deeds',list.filter(Boolean).map(([mark,label,onclick,props])=>make('button',{type:'button',onclick,...props},icon(mark),make('span',null,label))));
+// A row that unfolds: its value is readable without opening it.
+export const fold=(name,mark,title,value,open,...content)=>make('details',{class:'fold','data-name':name,open},make('summary',null,mark&&icon(mark),make('strong',null,title),value&&make('small',null,value)),make('div',null,content));
+// Common values, one touch away.
+export const quick=(label,options,now,choose)=>make('div',{class:'quick',role:'group','aria-label':label},options.map(([value,text])=>make('button',{type:'button','data-value':value,'aria-pressed':String(value===now),onclick:()=>choose(value)},text)));
 
 let hide=0;
 export function toast(message,action){
@@ -91,7 +98,19 @@ export function ask(title,text,label='Continuer'){
   });
 }
 
-const number=(value,digits=0)=>new Intl.NumberFormat(locale(),{maximumFractionDigits:digits,minimumFractionDigits:digits}).format(value);
+// One line of text, asked in the same window as the other questions.
+export function askText(title,label,value,yes){
+  return new Promise(done=>{
+    const dialog=$('notice'),input=make('input',{type:'text',maxlength:60,value,autocomplete:'off','aria-label':label});let answer=null;
+    const form=make('form',{method:'dialog',onsubmit(){answer=input.value.trim()||null;}},make('h2',{id:'notice-title'},title),field(label,input),make('div','pair',make('button',{type:'button',class:'quiet',onclick:()=>dialog.close()},'Annuler'),make('button',{class:'main-action'},yes)));
+    dialog.oncancel=null;dialog.replaceChildren(form);dialog.addEventListener('close',()=>done(answer),{once:true});
+    dialog.showModal();input.select();
+  });
+}
+
+// Making a formatter is slow on a phone: one for each language and precision.
+const formats=new Map();
+const number=(value,digits=0)=>{const key=locale()+digits;if(!formats.has(key))formats.set(key,new Intl.NumberFormat(locale(),{maximumFractionDigits:digits,minimumFractionDigits:digits}));return formats.get(key).format(value);};
 export const km=metres=>number(metres/1000,metres<9950?1:0)+' km';
 export const metres=value=>number(Math.round(value))+' m';
 export const num=number;

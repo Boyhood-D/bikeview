@@ -6,7 +6,7 @@ const STYLE='https://vectortiles.geo.admin.ch/styles/ch.swisstopo.lightbasemap.v
 const HOSTS=['https://vectortiles.geo.admin.ch/','https://vectortiles0.geo.admin.ch/','https://vectortiles1.geo.admin.ch/','https://vectortiles2.geo.admin.ch/','https://vectortiles3.geo.admin.ch/','https://vectortiles4.geo.admin.ch/','https://wmts.geo.admin.ch/'];
 const SWISS=[[5.95,45.82],[10.5,47.81]];
 // One hue that deepens with the climb. Flat ground and descents stay neutral.
-export const SLOPES=[{from:-Infinity,label:'Plat ou descente',light:'#4d6475',dark:'#a9bccb'},{from:3,label:'3 à 6 %',light:'#e88a1c',dark:'#c56a22'},{from:6,label:'6 à 10 %',light:'#bd5408',dark:'#f29a4b'},{from:10,label:'Plus de 10 %',light:'#742c04',dark:'#ffd7a8'}];
+export const SLOPES=[{from:-Infinity,label:'Moins de 3 % ou descente',light:'#4d6475',dark:'#a9bccb'},{from:3,label:'3 à 6 %',light:'#e88a1c',dark:'#c56a22'},{from:6,label:'6 à 10 %',light:'#bd5408',dark:'#f29a4b'},{from:10,label:'10 % et plus',light:'#742c04',dark:'#ffd7a8'}];
 export const slopeClass=percent=>SLOPES.findLastIndex(({from})=>percent>=from);
 // What is under the wheels: three hues told apart by everyone, and a broken line wherever it is not sealed.
 export const GROUNDS={paved:{label:'Goudronné',light:'#1a5fb4',dark:'#3d86dd'},gravel:{label:'Gravier',light:'#12a085',dark:'#1fb894'},rough:{label:'Terre, herbe ou pavés',light:'#a01f73',dark:'#c9408f'},unknown:{label:'Non renseigné',light:'#6b7780',dark:'#93a1ab'}};
@@ -43,7 +43,7 @@ export async function createMap({onPick,onMove,onTrouble}){
   setWorkerUrl(new URL('./vendor/maplibre-gl-worker.mjs',import.meta.url).href);
   let shown={routes:nothing,empty:nothing},overlay=false,room={left:40,right:40,top:60,bottom:60},me=null,pins=[],ready=false,mode='slope',drawn=null,growing=0;
   const empty={version:8,sources:{},layers:[{id:'background',type:'background',paint:{'background-color':dark()?'#182027':'#eef1f2'}}]};
-  const map=new Base({container:$('map'),style:await style().catch(()=>{onTrouble();return empty;}),bounds:SWISS,fitBoundsOptions:{padding:24},maxBounds:[[3.5,44.6],[13,49]],minZoom:6,maxZoom:18,attributionControl:false,pitchWithRotate:false,dragRotate:false,
+  const map=new Base({container:$('map'),style:empty,bounds:SWISS,fitBoundsOptions:{padding:24},maxBounds:[[0,40],[16,53]],minZoom:5,maxZoom:18,attributionControl:false,pitchWithRotate:false,dragRotate:false,
     transformRequest:url=>HOSTS.some(host=>url.startsWith(host))||url.startsWith(location.origin+'/')||url.startsWith('blob:')?{url}:{url:location.origin+'/blocked'}});
   map.touchZoomRotate.disableRotation();map.keyboard.disableRotation();
   const shade=()=>dark()?'dark':'light',colour=()=>['match',['get','tone'],...SLOPES.flatMap((slope,i)=>['s'+i,slope[shade()]]),...Object.entries(GROUNDS).flatMap(([kind,ground])=>[kind,ground[shade()]]),'#888'];
@@ -63,6 +63,8 @@ export async function createMap({onPick,onMove,onTrouble}){
     map.addLayer({id:'hit',type:'line',source:'routes',filter:['==',['get','main'],false],paint:{'line-color':'#000','line-width':24,'line-opacity':0}});
   }
   map.on('style.load',()=>{layers();ready=true;});
+  // The page does not wait for the map: on a slow network everything else can already be used.
+  style().then(next=>map.setStyle(next,{diff:false})).catch(()=>onTrouble());
   map.on('error',event=>{if(/style|sprite|glyph/i.test(event.error?.message??''))onTrouble();});
   addEventListener('themechange',async()=>{try{const next=await style();ready=false;map.setStyle(next,{diff:false});}catch{}});
   map.on('click',event=>{
@@ -158,7 +160,7 @@ export async function createMap({onPick,onMove,onTrouble}){
     zoom(step){map.easeTo({zoom:map.getZoom()+step,duration:calm()?0:250});},
     overlay(on){overlay=on;if(map.getLayer('cycling'))map.setLayoutProperty('cycling','visibility',on?'visible':'none');},
     get close(){return map.getZoom()>=8;},
-    whole(){map.fitBounds(SWISS,{padding:room,duration:calm()?0:700});},
+    whole(){map.fitBounds(SWISS,{padding:{top:room.top,bottom:room.bottom,left:16,right:16},duration:0});},
   };
   return api;
 }

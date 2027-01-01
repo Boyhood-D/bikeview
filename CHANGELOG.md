@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0 bêta · 2027-01-01
+
+- Start from your own position: BikeView asks for it when it opens, fills in the start and explains how to allow it again if it is blocked.
+- Choose whether the battery estimate counts the weather, or only the bike, the rider and the road. Set the charge you leave with.
+- See the best moments to leave over the coming days, from the forecast and the daylight.
+- During a ride, get another route from where you are, or the way back to the start.
+- Open the emergency page for the Swiss emergency numbers and your position in Swiss and GPS coordinates.
+- Find everything faster: one main button always at hand, results in four sections, warnings first, recent places, renamed rides and yearly totals.
+- Load all modules together, and show the page before the map is ready.
+- Keep a ride safe if the phone closes the page while it is being saved.
+- Say exactly where your position goes. Limit the work that a strange file or answer can cause, check everything read back from storage, and stay hidden inside other sites.
+
 ## 0.2.0 bêta · 2027-01-01
 
 - Choose how far to stay from cars and which surfaces to favour. Follow surface changes on the map with colours and dashes.

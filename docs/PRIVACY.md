@@ -6,13 +6,16 @@ BikeView has no account, advertising or audience analytics. It stores your recor
 
 - Local storage holds preferences, rider and bike settings. IndexedDB holds photos, saved rides and the ride log. Cache Storage holds the app files.
 - Photo resizing, GPX parsing, battery calculations and route matching run locally. BikeView does not upload your backup, photos, weight or ride log.
-- Location access is optional. You can search or tap the map instead. Following a ride uses a position watch until stopped. During a ride, its route and your last position on it are kept on the device so it can resume, and are deleted when you finish. The map can request new tiles as you move. Optional spoken turns use the browser's voice service, which may process text remotely.
+- The five places chosen last are kept in local storage to suggest them again. They can include your home. **Tout effacer** removes them.
+- Location access is optional. You can search or tap the map instead. Once allowed, the position is read each time the app opens, to fill in the start and centre the map. Following a ride uses a position watch until stopped. During a ride, its route and your last position on it are kept on the device so it can resume, and are deleted when you finish. The map can request new tiles as you move. Optional spoken turns use the browser's voice service, which may process text remotely.
 
 ## When connected
 
 Your host sees requests for the app files. Each provider below also sees your IP address. Coordinates and searches in request URLs can appear in provider logs.
 
-- Viewing the map reveals the area and zoom level to federal map services. Search text, selected points and areas near the ride go to geo.admin.ch for places, stations, official routes and possible closures.
+- Viewing the map reveals the area and zoom level to federal map services. With location allowed, the map opens around you, so these services learn your area, a few kilometres wide, without a tap. It is closer during a ride.
+- Calculating from **Ma position** sends that point to brouter.de, and rounded to three decimals (about 100 metres) to geo.admin.ch for the name of the municipality. Searches for stations use areas rounded the same way, the first one around the start.
+- The emergency page sends nothing. You choose whether to call, copy or share your coordinates. Search text, selected points and areas near the ride go to geo.admin.ch for places, stations, official routes and possible closures.
 - When a route needs BikeView’s custom profile, the browser posts [bike.txt](../web/bike.txt) to `https://brouter.de/brouter/profile` once per visit. This public text contains no personal data. The browser reuses the returned ID and can upload again if the service forgets it.
 - Planning sends stops or a loop start and routing options to brouter.de. A stop can be your precise position. Custom requests include the ID and two preferences, `profile:quiet` (Voitures, 0 Direct, 1 Calme, 2 Loin des voitures) and `profile:ground` (Revêtement, 0 Peu importe, 1 Goudronné, 2 Chemins). Standard profiles omit these parameters. Neither choice guarantees the actual traffic or surface. [BRouter's policy](https://brouter.de/privacypolicy.html) describes two weeks of logs including coordinates and another ten days in hosting backups.
 - When a route would leave Switzerland, the browser asks again and adds the pieces of national border around it as a line that cannot be crossed. This is public map data.

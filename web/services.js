@@ -25,7 +25,15 @@ async function load(url,{signal,wait=15000,limit=6e6,body}={}){
     throw new Trouble(navigator.onLine?'Le service ne répond pas. Réessayez dans un moment.':'Vous êtes hors ligne. Vos balades enregistrées restent disponibles.');
   }
 }
-async function json(url,options){
+// Forecasts, stations and closures of a ride opened again: read once, kept ten minutes, in memory only.
+const kept=new Map(),KEEP=6e5;
+async function json(url,{keep=false,...options}={}){
+  const known=keep&&kept.get(url);if(known&&Date.now()-known.time<KEEP)return known.value;
+  const value=await ask(url,options);
+  if(keep){kept.delete(url);kept.set(url,{value,time:Date.now()});if(kept.size>24)kept.delete(kept.keys().next().value);}
+  return value;
+}
+async function ask(url,options){
   const {ok,text}=await load(url,options);
   if(!ok)throw new Trouble('Le service a refusé la demande. Réessayez dans un moment.');
   try{return JSON.parse(text);}catch{throw new Trouble('La réponse du service est illisible.');}
@@ -54,7 +62,7 @@ export function sortPlaces(results){
 }
 export async function nameOf({lon,lat},{signal}={}){
   try{
-    const {results=[]}=await json(identify({geometry:`${lon},${lat}`,geometryType:'esriGeometryPoint',layers:'all:ch.swisstopo.swissboundaries3d-gemeinde-flaeche.fill',returnGeometry:false}),{signal,wait:6000,limit:5e5});
+    const {results=[]}=await json(identify({geometry:`${lon.toFixed(3)},${lat.toFixed(3)}`,geometryType:'esriGeometryPoint',layers:'all:ch.swisstopo.swissboundaries3d-gemeinde-flaeche.fill',returnGeometry:false}),{signal,wait:6000,limit:5e5});
     const name=(results.find(({attributes})=>attributes?.is_current_jahr)??results[0])?.attributes?.gemname;
     return name?say('Près de {0}',plain(name)):null;
   }catch(error){if(signal?.aborted)throw error;return null;}
@@ -109,12 +117,14 @@ export function waysOf(data){
 // A loop is drawn through far points that often lie down a side street: going there and back is cut.
 export function withoutSpurs(data){
   const feature=data?.features?.[0],coords=feature?.geometry?.coordinates,props=feature?.properties??{};
-  if(!Array.isArray(coords)||coords.length<4)return data;
+  if(!Array.isArray(coords)||coords.length<4||coords.length>60000)return data;
   const raw=coords.map(([lon,lat])=>({lon,lat})),key=({lon,lat})=>lon+','+lat,along=[0],places=new Map();
   raw.forEach((point,i)=>{if(i)along.push(along[i-1]+haversine(raw[i-1],point));const list=places.get(key(point));if(list)list.push(i);else places.set(key(point),[i]);});
   const total=along.at(-1),cuts=[];
   // Only what comes back by the same road, or the same boat: a real lobe of an eight stays.
-  const useless=(i,j)=>{const size=along[j]-along[i];return size<=total*.4&&new Set(raw.slice(i,j+1).map(key)).size<=Math.max((j-i+1)*.6,(j-i+1)/2+.5);};
+  // The work is counted: an answer made to be slow is left as it came.
+  let work=2e7;
+  const useless=(i,j)=>{if((work-=j-i)<0)return false;const size=along[j]-along[i];return size<=total*.4&&new Set(raw.slice(i,j+1).map(key)).size<=Math.max((j-i+1)*.6,(j-i+1)/2+.5);};
   for(let i=0;i<raw.length;i++){
     const back=places.get(key(raw[i])).findLast(j=>j>i&&j-i<raw.length-1&&useless(i,j));
     if(back!==undefined){if(along[back]-along[i]>1)cuts.push([i,back]);i=back;}
@@ -247,11 +257,13 @@ export async function forecast(route,start,timeAt,{signal}={}){
   if(start.getTime()+timeAt(length)*1000>now+6.5*864e5)throw new Trouble('Les prévisions s’arrêtent à une semaine. Revenez plus près du départ.');
   const places=samples(route.points,Math.min(13,Math.max(5,Math.ceil(route.distance/3000)+1)));
   const answer=await json(link(WEATHER,{latitude:places.map(({lat})=>lat.toFixed(3)),longitude:places.map(({lon})=>lon.toFixed(3)),elevation:places.map(({ele})=>route.heights===false?'nan':Math.round(ele)),models:MODELS,
-    hourly:'temperature_2m,apparent_temperature,precipitation,precipitation_probability,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m',daily:'sunrise,sunset',timezone:'Europe/Zurich',timeformat:'unixtime',forecast_days:8}),{signal,wait:12000,limit:4e6});
+    hourly:'temperature_2m,apparent_temperature,precipitation,precipitation_probability,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m',daily:'sunrise,sunset',timezone:'Europe/Zurich',timeformat:'unixtime',forecast_days:8}),{signal,wait:12000,limit:4e6,keep:true});
   const list=[].concat(answer);
-  const daily=list[0]?.daily,days=name=>daily?.[name]??daily?.[name+'_best_match']??daily?.[name+'_meteoswiss_icon_seamless'],date=value=>value.toLocaleDateString('en-CA',{timeZone:'Europe/Zurich'}),same=value=>date(new Date(value*1000))===date(start),at=days('sunrise')?.findIndex(same)??-1;
-  const sunrise=days('sunrise')?.[at]*1000,sunset=days('sunset')?.[at]*1000;
-  return timeAt=>{
+  const daily=list[0]?.daily,days=name=>daily?.[name]??daily?.[name+'_best_match']??daily?.[name+'_meteoswiss_icon_seamless'],date=value=>value.toLocaleDateString('en-CA',{timeZone:'Europe/Zurich'});
+  const suns=(days('sunrise')??[]).map((rise,i)=>({rise:rise*1000,set:days('sunset')?.[i]*1000}));
+  // Another departure can be tried with the same answer.
+  const read=(timeAt,start)=>{
+    const {rise:sunrise,set:sunset}=suns.find(({rise})=>date(new Date(rise))===date(start))??{};
     const end=start.getTime()+timeAt(length)*1000,hours=places.flatMap((point,i)=>{
       const time=new Date(start.getTime()+timeAt(point.dist)*1000),read=readHour(list[i]?.hourly,Math.max(time.getTime(),(list[i]?.hourly?.time?.[0]??0)*1000));
       return read?[{time,dist:point.dist,ele:point.ele,...read}]:[];
@@ -259,6 +271,7 @@ export async function forecast(route,start,timeAt,{signal}={}){
     if(!hours.length)throw new Trouble('Aucune prévision pour cette heure.');
     return {hours,night:end>sunset-18e5||start.getTime()<sunrise,sunset:sunset>0?new Date(sunset):null};
   };
+  return Object.assign(timeAt=>read(timeAt,start),{at:read,suns,places:places.length});
 }
 
 // Around the route
@@ -272,7 +285,7 @@ function near(route,lon,lat){
 }
 export async function stationsNear(route,{signal}={}){
   const count=Math.min(7,Math.max(2,Math.ceil(route.distance/7000))),found=new Map();
-  const answers=await Promise.allSettled(samples(route.points,count).map(({lon,lat})=>json(identify({geometry:[lon-.045,lat-.03,lon+.045,lat+.03].map(value=>value.toFixed(4)),geometryType:'esriGeometryEnvelope',layers:'all:ch.bav.haltestellen-oev',returnGeometry:true,geometryFormat:'geojson',limit:200}),{signal,limit:2e6})));
+  const answers=await Promise.allSettled(samples(route.points,count).map(({lon,lat})=>json(identify({geometry:[lon-.045,lat-.03,lon+.045,lat+.03].map(value=>value.toFixed(3)),geometryType:'esriGeometryEnvelope',layers:'all:ch.bav.haltestellen-oev',returnGeometry:true,geometryFormat:'geojson',limit:200}),{signal,limit:2e6,keep:true})));
   if(answers.every(({status})=>status==='rejected'))throw answers[0].reason;
   for(const {value} of answers)for(const {geometry,properties} of value?.results??[]){
     if(!/train|zug/i.test(properties?.verkehrsmittel_fr??''))continue;
@@ -286,7 +299,7 @@ export async function stationsNear(route,{signal}={}){
 export async function closuresNear(route,{signal}={}){
   let [west,south,east,north]=[180,90,-180,-90];
   for(const {lon,lat} of route.points){west=Math.min(west,lon);east=Math.max(east,lon);south=Math.min(south,lat);north=Math.max(north,lat);}
-  const {results=[]}=await json(identify({geometry:[west,south,east,north].map(value=>value.toFixed(4)),geometryType:'esriGeometryEnvelope',layers:'all:ch.astra.veloland-sperrungen_umleitungen,ch.astra.mountainbikeland-sperrungen_umleitungen',returnGeometry:true,geometryFormat:'geojson',limit:100}),{signal,limit:5e6});
+  const {results=[]}=await json(identify({geometry:[west,south,east,north].map(value=>value.toFixed(4)),geometryType:'esriGeometryEnvelope',layers:'all:ch.astra.veloland-sperrungen_umleitungen,ch.astra.mountainbikeland-sperrungen_umleitungen',returnGeometry:true,geometryFormat:'geojson',limit:100}),{signal,limit:5e6,keep:true});
   const seen=new Set();
   return results.flatMap(({id,geometry,properties:p})=>{
     const spots=flat(geometry?.coordinates??geometry?.geometries?.flatMap(part=>part.coordinates)??[]).filter(point=>Number.isFinite(point?.[0])),step=Math.ceil(spots.length/60);

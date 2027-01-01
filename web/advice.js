@@ -38,6 +38,32 @@ export function difficulty(route,bike,rider,seconds) {
   return {score,label,reasons}
 }
 
+// How pleasant a ride is, from its weather alone: 100 is dry, mild and still.
+export function comfort(hours) {
+  const mean=read=>hours.reduce((sum,hour)=>sum+read(hour),0)/hours.length
+  const rain=mean(({rain,rainChance,code})=>Math.min(50,rain*25+rainChance*.3+(code>=95?40:code>=71&&code<=86?30:0)))
+  const feel=mean(({feels,temp})=>{const t=feels??temp;return t<14?(14-t)*1.6:t>25?(t-25)*3:0})
+  return Math.round(Math.max(0,100-rain-Math.min(45,feel)-Math.min(25,mean(({wind,gust=0})=>Math.max(0,wind-12)+Math.max(0,gust-40)*.5))))
+}
+// The best hour to leave on each of the next days, in daylight, with the forecast already read.
+export function bestStarts(read,timeAt,seconds,now=Date.now(),secondsIn=()=>seconds) {
+  const found=[]
+  for(const {rise,set} of read.suns) {
+    if(!(set>0)||set<now||rise>now+3.5*864e5) continue
+    const tried=[]
+    for(let at=Math.ceil(Math.max(now+6e5,rise)/18e5)*18e5;at+seconds*1000<set-18e5;at+=36e5) {
+      let weather
+      try{weather=read.at(timeAt,new Date(at))}catch{continue}
+      if(weather.hours.length<read.places) continue
+      tried.push({start:new Date(at),score:comfort(weather.hours),hours:weather.hours})
+    }
+    // Another wind makes another duration: the ride must still be over before dark.
+    const best=tried.sort((a,b)=>b.score-a.score||a.start-b.start).slice(0,4).find(({start,hours})=>+start+secondsIn({hours},start)*1000<set-18e5)
+    if(best) found.push(best)
+  }
+  return found.slice(0,3)
+}
+
 export function suggest(rides,level) {
   const recent=rides.filter(r=>Number.isFinite(r?.distance)&&r.distance>0).slice(-4)
   const mean=(key,fallback)=>recent.length?recent.reduce((s,r)=>s+(Number.isFinite(r[key])?r[key]:0),0)/recent.length:fallback

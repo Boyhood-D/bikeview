@@ -3,14 +3,16 @@ import {$,make,icon,segments,toggle,opener,head,iconButton,toast,ask,download} f
 import {state,read,erase,all,add,cleanBike,cleanRider,cleanRide,cleanLog} from './store.js';
 import {bicycle} from './art.js';
 import {swap} from './motion.js';
+import {place,find,device} from './place.js';
 import {language} from './lang.js';
 
-export const VERSION='0.2.0';
+export const VERSION='0.3.0';
 const SOURCES=[['swisstopo, geo.admin.ch','Carte, frontière, recherche de lieux, gares','https://www.geo.admin.ch/fr/conditions-utilisation-geoservices'],['SuisseMobile et OFROU','Itinéraires officiels et fermetures','https://schweizmobil.ch/fr/la-suisse-a-velo'],['BRouter','Calcul des itinéraires, code libre (MIT)','https://github.com/abrensch/brouter'],['OpenStreetMap','Routes et chemins, licence ODbL','https://www.openstreetmap.org/copyright'],['Open-Meteo','Prévisions, licence CC BY 4.0','https://open-meteo.com/'],['Bosch eBike Systems','Moteurs, batteries et niveaux d’aide','https://www.bosch-ebike.com/en/products/riding-modes/bes2'],['MapLibre GL JS','Affichage de la carte, licence BSD','https://maplibre.org/'],['Fredoka','Police de l’app, licence OFL','https://github.com/hafontia/Fredoka-One'],['BPA','Règles et sécurité','https://www.bfu.ch/fr/conseils/faire-du-velo']];
 
 const TONGUES={fr:'Français',de:'Deutsch',it:'Italiano',en:'English'};
 const THEMES={auto:'Automatique',light:'Clair',dark:'Sombre'};
-export function createSettings({onClose,onErase,onTour,onLanguage}){
+const WHERE={granted:'Autorisée',denied:'Bloquée',prompt:'À autoriser',none:'Absente'};
+export function createSettings({onClose,onErase,onTour,onLanguage,onUnblock,onEmergency}){
   const view=$('view-settings'),settings=window.bikeviewSettings;let page='home';
   const choice=(name,title,options)=>make('div','setting',make('h3',null,title),segments(title,options,settings.get(name),value=>settings.set(name,value)));
   const turn=(name,label,on='on',off='off',note)=>toggle(label,settings.get(name)===on,value=>settings.set(name,value?on:off),note);
@@ -32,11 +34,23 @@ export function createSettings({onClose,onErase,onTour,onLanguage}){
     }catch{toast('L’appareil a refusé d’enregistrer la copie.');}
   }});
   const open=(name,side=1)=>swap(view,()=>{page=name;draw();},{side});
-  const group=(...rows)=>make('ul','rows',rows.map(row=>make('li',null,row))),back=title=>head(title,iconButton('back','Retour aux réglages',()=>open('home',-1)));
+  const group=(...rows)=>make('ul','rows',rows.filter(Boolean).map(row=>make('li',null,row))),back=title=>head(title,iconButton('back','Retour aux réglages',()=>open('home',-1)));
   const words=(...texts)=>texts.map(text=>make('p','note',text));
+  const installed=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+  async function locate(){
+    if(place.state==='denied'){onUnblock();return;}
+    try{await find({fresh:true});toast('Position autorisée et trouvée.');}catch{if(place.state==='denied')onUnblock();else toast('Position introuvable. Réessayez dehors.');}
+  }
+  async function setup(){
+    const offer=api.install;if(offer){api.install=null;try{await offer.prompt();if((await offer.userChoice)?.outcome==='accepted'){draw();return;}}catch{}}
+    open('install');
+  }
   const PAGES={
+    install:()=>[back('Installer l’app'),...words('BikeView s’ajoute à l’écran d’accueil comme une app. Elle s’ouvre en plein écran et garde mieux vos données et vos autorisations.'),
+      make('ol','steps',(device()==='ios'?['Ouvrez cette page dans Safari.','Touchez le bouton Partager.','Choisissez « Sur l’écran d’accueil ».']:['Ouvrez le menu du navigateur.','Choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil ».']).map(text=>make('li',null,text)))],
     home:()=>[head('Réglages',iconButton('close','Fermer les réglages',onClose)),
-      group(opener('globe','Langue',TONGUES[language()],()=>open('lang')),opener('look','Apparence',THEMES[settings.get('theme')],()=>open('look')),opener('way','Pendant la balade',settings.get('awake')==='on'?'Écran allumé':'En poche',()=>open('ride'))),
+      group(opener('globe','Langue',TONGUES[language()],()=>open('lang')),opener('look','Apparence',THEMES[settings.get('theme')],()=>open('look')),opener('way','Pendant la balade',settings.get('awake')==='on'?'Écran allumé':'En poche',()=>open('ride')),opener('here','Position',WHERE[place.state],locate)),
+      group(opener('sos','Urgence','112, 144, 1414',onEmergency),!installed()&&opener('install','Installer l’app','',setup)),
       group(opener('folder','Mes données','Copie, effacement',()=>open('data')),opener('lock','Confidentialité','',()=>open('privacy'))),
       group(opener('book','Revoir la présentation','',onTour),opener('info','À propos','Sources',()=>open('about'))),
       make('footer','beta',bicycle(),make('p',null,make('strong',null,`BikeView Switzerland ${VERSION}`),make('span','tag','Version bêta')),make('p','note','En test : des erreurs sont possibles.'))],
@@ -49,9 +63,11 @@ export function createSettings({onClose,onErase,onTour,onLanguage}){
         make('button',{type:'button',class:'row',onclick:()=>input.click()},icon('folder'),make('span','text',make('strong',null,'Restaurer une copie'),make('small',null,'Ce qui existe déjà est gardé')))),input,
       ...words('Tout est seulement sur cet appareil. Le navigateur peut l’effacer si vous videz ses données : gardez une copie.'),
       group(make('button',{type:'button',class:'row danger',async onclick(){if(!await ask('Tout effacer ?','Vélos, photos, balades et réglages seront effacés de cet appareil. C’est définitif.','Tout effacer'))return;try{await erase();onErase();}catch{toast('L’effacement a échoué.');}}},icon('trash'),make('strong',null,'Tout effacer')))],
-    privacy:()=>[back('Confidentialité'),make('h3',null,'Ce qui reste ici'),...words('Vos vélos, votre poids, vos photos et vos balades. Il n’y a ni compte, ni publicité, ni mesure d’audience.'),
+    privacy:()=>[back('Confidentialité'),make('h3',null,'Votre position'),...words('Elle est lue à l’ouverture pour placer le départ, puis pendant la balade. Vous pouvez la refuser. La carte affichée autour de vous révèle votre zone à geo.admin.ch, dès l’ouverture. Un trajet calculé depuis « Ma position » envoie ce point à brouter.de, et arrondi à 100 mètres environ à geo.admin.ch pour le nom du lieu.'),
+      make('h3',null,'Ce qui reste ici'),...words('Vos vélos, votre poids, vos photos, vos balades et vos derniers lieux. Il n’y a ni compte, ni publicité, ni mesure d’audience.'),
       make('h3',null,'Pour calculer une balade'),...words('Les points que vous placez vont à brouter.de, en Allemagne, qui garde ses journaux environ deux semaines. Vos préférences de route y vont aussi, sous forme de simples numéros.'),
       make('h3',null,'Pour la carte et les lieux'),...words('Les lieux cherchés, les points touchés et la zone affichée vont à geo.admin.ch, le service de la Confédération. Ouvrir une balade y envoie aussi sa zone, pour trouver les gares et les fermetures.'),
+      make('h3',null,'Pour la voix'),...words('Les virages dits à voix haute utilisent la voix du navigateur, qui peut traiter le texte en ligne.'),
       make('h3',null,'Pour la météo'),...words('Quelques points du trajet, arrondis à 100 mètres environ, vont à Open-Meteo.','Ces services voient votre adresse IP, comme tout site que vous ouvrez.')],
     about:()=>[back('À propos'),...words('BikeView est un projet personnel, gratuit et au code ouvert, sans lien avec les services et les marques cités. Il est en version bêta.'),
       make('h3',null,'Sources et licences'),make('ul','rows',SOURCES.map(([name,text,href])=>make('li',null,make('a',{class:'row',href,target:'_blank',rel:'noopener noreferrer'},make('span','text',make('strong',null,name),make('small',null,text)),icon('next'))))),
@@ -59,5 +75,6 @@ export function createSettings({onClose,onErase,onTour,onLanguage}){
       group(make('a',{class:'row',href:'https://github.com/Boyhood-D/bikeview/issues',target:'_blank',rel:'noopener noreferrer'},make('span','text',make('strong',null,'Signaler un problème'),make('small',null,'Sur GitHub')),icon('next')))],
   };
   function draw(){view.replaceChildren(...PAGES[page]().filter(Boolean));}
-  return {draw,home(){page='home';draw();}};
+  const api={draw,home(){page='home';draw();},install:null};
+  return api;
 }

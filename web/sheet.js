@@ -10,7 +10,7 @@ export function createSheet({onChange}){
   const calm=()=>document.documentElement.dataset.motion==='reduced';
   function offsets(){
     const full=panel.offsetHeight,screen=innerHeight;
-    return {full:0,half:Math.max(0,full-Math.round(screen*(screen<620?.66:.52))),peek:Math.max(0,full-Math.min(190,screen*.4))};
+    return {full:0,half:Math.max(0,full-Math.round(screen*(screen<620?.7:.56))),peek:Math.max(0,full-Math.min(226,screen*.4))};
   }
   function place(value){
     offset=value;panel.style.transform=`translateY(${value}px)`;
@@ -27,7 +27,7 @@ export function createSheet({onChange}){
     if(!isSheet()){panel.style.transform=tools.style.cssText=legend.style.cssText='';scroller.style.paddingBottom='';panel.classList.remove('full');tell();return;}
     panel.classList.toggle('full',next==='full');panel.classList.toggle('instant',instant||calm());
     const target=offsets()[next];
-    place(target);scroller.style.paddingBottom=`calc(${target+100}px + env(safe-area-inset-bottom))`;
+    place(target);scroller.style.paddingBottom=`calc(${target}px + var(--foot) + env(safe-area-inset-bottom))`;
     grip.setAttribute('aria-expanded',String(next!=='peek'));grip.setAttribute('aria-label',say(next==='full'?'Réduire le panneau':'Agrandir le panneau'));
     tell();
   }

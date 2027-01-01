@@ -19,6 +19,8 @@
   // The opening never plays during a ride: the rider only wants to see the map.
   let riding=false;try{riding=localStorage.getItem('bikeview-riding')!==null;}catch{}
   if(settings.opening==='on'&&root.dataset.motion==='full'&&!riding)root.classList.add('opening');
+  // Shown inside another site, the page could be dressed up to steal touches: it stays hidden there.
+  if(self!==top)root.hidden=true;
   // Until someone chooses, the language is the first one of the device that the page speaks.
   const language=()=>settings.lang!=='auto'?settings.lang:(navigator.languages??[navigator.language]).map(name=>String(name).toLowerCase().replace(/^gsw/,'de').slice(0,2)).find(name=>choices.lang.includes(name))??'en';
   if(language()!=='fr')root.classList.add('translating');

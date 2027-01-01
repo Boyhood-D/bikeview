@@ -11,6 +11,8 @@ import {createFollow} from './follow.js';
 import {createSettings} from './settings.js';
 import {createWelcome} from './welcome.js';
 import {legend} from './legend.js';
+import {place,find,opening} from './place.js';
+import {unblock,emergency} from './help.js';
 import {swap} from './motion.js';
 import {say,setLanguage} from './lang.js';
 import {relegend} from './legend.js';
@@ -30,12 +32,13 @@ const map=await createMap({
 });
 const sheet=createSheet({onChange:room=>map.pad(room)});
 const ORDER=['plan','rides','progress','bikes','settings'],tabs=document.querySelector('.tabs');
-function goTo(next){
+function goTo(next,id){
   const from=$('view-'+tab),to=$('view-'+next),same=next===tab,side=ORDER.indexOf(next)>=ORDER.indexOf(tab)?1:-1;
   if(next!=='settings')before=next;
   const change=()=>{
     for(const view of document.querySelectorAll('.view:not(.gone)'))view.hidden=view!==to;
-    if(next==='bikes'||next==='settings')pages[next].home();else if(next!=='plan')pages[next].draw();else pages.plan.refresh();
+    if(next==='bikes')pages.bikes.home(id);else if(next==='settings')pages.settings.home();else if(next!=='plan')pages[next].draw();else pages.plan.refresh();
+    pages.plan.paint();document.querySelector('.app').classList.toggle('planning',next==='plan');
   };
   tab=next;
   for(const button of tabs.querySelectorAll('button'))button.dataset.tab===next?button.setAttribute('aria-current','page'):button.removeAttribute('aria-current');
@@ -43,19 +46,21 @@ function goTo(next){
   if(same)change();else swap(to,change,{side,from});
   $('scroller').scrollTop=0;if(sheet.stop()==='peek')sheet.set('half');
 }
-follow=createFollow({map,sheet,onEnd(){if(!pages.plan.busy())legend(null);if(tab!=='plan')pages[tab].draw?.();}});
+follow=createFollow({map,sheet,onEnd(){pages.plan.back();if(!pages.plan.busy())legend(null);if(tab!=='plan')pages[tab].draw?.();}});
 const welcome=createWelcome({onDone(mode,id){pages.plan.again();if(mode==='bike')pages.bikes.show(id);}});
 pages={
-  plan:createPlan({map,sheet,goTo,onWelcome:()=>welcome.start(read('notice',0)?'bike':'first'),onSaved(){},onFollow:trip=>follow.start(trip)}),
+  plan:createPlan({map,sheet,goTo,onWelcome:()=>welcome.start(read('notice',0)?'bike':'first'),onSaved(){},onUnblock:unblock,onFollow:trip=>follow.start(trip)}),
   bikes:createBikes({onAdd:()=>welcome.start('bike')}),
   rides:createRides({onOpen:ride=>pages.plan.openSaved(ride),onPlan:()=>goTo('plan')}),
   progress:createProgress({onPlan(distance){pages.plan.wish(distance);goTo('plan');}}),
-  settings:createSettings({onClose:()=>goTo(before),onErase:()=>location.reload(),onTour:()=>welcome.start('tour'),onLanguage:speak}),
+  settings:createSettings({onClose:()=>goTo(before),onErase:()=>location.reload(),onUnblock:unblock,onEmergency:emergency,onTour:()=>welcome.start('tour'),onLanguage:speak}),
 };
 document.querySelector('.tabs').addEventListener('click',({target})=>{const next=target.closest('[data-tab]')?.dataset.tab;if(next)goTo(next);});
 $('open-settings').addEventListener('click',()=>{goTo(tab==='settings'?before:'settings');sheet.set('full');});
 $('zoom-in').addEventListener('click',()=>map.zoom(1));$('zoom-out').addEventListener('click',()=>map.zoom(-1));
-$('locate').addEventListener('click',()=>{if(tab==='plan'&&state.bike&&!pages.plan.busy()&&!follow.on){pages.plan.locate();return;}navigator.geolocation?.getCurrentPosition(({coords})=>{const spot={lon:coords.longitude,lat:coords.latitude};map.me(spot);map.centre(spot);},()=>toast('Position introuvable. Vérifiez l’autorisation du navigateur.'),{enableHighAccuracy:true,timeout:12000});});
+$('locate').addEventListener('click',()=>follow.on?follow.centre():pages.plan.locate());
+// The blue dot, as soon as the position is known.
+addEventListener('placechange',()=>{if(place.last&&!follow.on)map.me(place.last);if(tab==='settings')pages.settings.draw();});
 function overlay(on){settings.set('overlay',on?'on':'off');$('cycling').setAttribute('aria-pressed',String(on));map.overlay(on);}
 $('cycling').addEventListener('click',()=>{const on=settings.get('overlay')!=='on';overlay(on);toast(on?map.close?'Itinéraires de La Suisse à vélo affichés.':'Approchez la carte pour voir les itinéraires de La Suisse à vélo.':'Itinéraires officiels masqués.');});
 overlay(settings.get('overlay')==='on');
@@ -63,8 +68,14 @@ overlay(settings.get('overlay')==='on');
 function speak(code){settings.set('lang',code);if(follow.on){location.reload();return;}setLanguage(settings.language());if(!navigator.onLine)status('Hors ligne');pages.plan.again();relegend();sheet.set(sheet.stop());}
 addEventListener('linechange',({detail})=>map.tell(detail));map.tell(settings.get('line'));
 addEventListener('online',()=>status());addEventListener('offline',()=>status('Hors ligne'));if(!navigator.onLine)status('Hors ligne');
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tab==='plan')pages.plan.refresh();});
-sheet.set('half',{instant:true});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)return;
+  if(tab==='plan')pages.plan.refresh();
+  if(place.state==='granted'&&!follow.on&&!(Date.now()-place.last?.time<12e4))find().catch(()=>{});
+});
+// The browser may offer to install the page: kept for the settings.
+addEventListener('beforeinstallprompt',event=>{event.preventDefault();pages.settings.install=event;});
+sheet.set('half',{instant:true});map.whole();
 // The opening leaves once the map is there: the drawn country lands on the real one.
 async function enter(){
   const intro=$('intro'),root=document.documentElement;
@@ -78,6 +89,10 @@ async function enter(){
 }
 const resumed=await follow.resume();
 if(resumed){document.documentElement.classList.remove('opening');$('intro').remove();legend(follow.route);}
-else enter().then(()=>{if(!read('notice',0))welcome.start(state.bikes.length?'rules':'first');});
+else{
+  const entered=enter();
+  entered.then(()=>{if(!read('notice',0))welcome.start(state.bikes.length?'rules':'first');});
+  opening(entered);
+}
 navigator.storage?.persist?.().catch(()=>{});
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register(policy.createScriptURL('sw.js')).catch(()=>{});

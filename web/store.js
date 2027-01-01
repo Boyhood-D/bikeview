@@ -31,6 +31,14 @@ export const all=table=>run(table,'readonly',store=>store.getAll());
 export const get=(table,id)=>run(table,'readonly',store=>store.get(id));
 export const put=(table,value)=>run(table,'readwrite',store=>store.put(value));
 export const remove=(table,id)=>run(table,'readwrite',store=>store.delete(id));
+// The ride under way becomes an entry of the log, in one step.
+export async function finish(entry){
+  const base=await open();
+  return new Promise((done,fail)=>{
+    const change=base.transaction(['log','trip'],'readwrite');change.objectStore('log').put(entry);change.objectStore('trip').delete('now');
+    change.oncomplete=()=>done();change.onerror=change.onabort=()=>fail(change.error??Error('Storage refused'));
+  });
+}
 // Several records at once: all of them are kept, or none. What is already there stays as it is.
 export async function add(tables){
   const names=Object.keys(tables),base=await open();let added=0,known=0;

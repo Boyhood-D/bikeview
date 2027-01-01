@@ -46,10 +46,13 @@ export function nearBorder({lon,lat},metres){
 const MARGIN=40;
 const isAbroad=point=>!inside(point)&&!nearBorder(point,MARGIN);
 export function goesAbroad(points){
+  const sizeOf=(a,b)=>Math.hypot((b.lon-a.lon)*flatOf(b.lat),b.lat-a.lat)*DEGREE;
+  // Wider steps only on tracks no one rides in a day, so that a strange file never freezes the page.
+  const step=Math.max(5,points.reduce((sum,point,i)=>i?sum+sizeOf(points[i-1],point):0,0)/80000);
   return points.some((point,i)=>{
     if(isAbroad(point))return true;
     const last=points[i-1];if(!last)return false;
-    const size=Math.hypot((point.lon-last.lon)*flatOf(point.lat),point.lat-last.lat)*DEGREE,parts=Math.ceil(size/5);
+    const parts=Math.ceil(sizeOf(last,point)/step);
     for(let n=1;n<parts;n++)if(isAbroad({lon:last.lon+(point.lon-last.lon)*n/parts,lat:last.lat+(point.lat-last.lat)*n/parts}))return true;
     return false;
   });

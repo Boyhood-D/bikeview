@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; worker-src 'self'; img-src 'self' blob: data: https://vectortiles.geo.admin.ch https://wmts.geo.admin.ch; connect-src 'self' https://brouter.de/brouter https://brouter.de/brouter/profile https://api3.geo.admin.ch/rest/services/ https://vectortiles.geo.admin.ch https://vectortiles0.geo.admin.ch https://vectortiles1.geo.admin.ch https://vectortiles2.geo.admin.ch https://vectortiles3.geo.admin.ch https://vectortiles4.geo.admin.ch https://wmts.geo.admin.ch https://api.open-meteo.com/v1/forecast; manifest-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types bikeview maplibre-gl maplibre">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; worker-src 'self'; img-src 'self' blob: data: https://vectortiles.geo.admin.ch https://wmts.geo.admin.ch; connect-src 'self' https://brouter.de/brouter https://brouter.de/brouter/profile https://api3.geo.admin.ch/rest/services/ https://vectortiles.geo.admin.ch https://vectortiles0.geo.admin.ch https://vectortiles1.geo.admin.ch https://vectortiles2.geo.admin.ch https://vectortiles3.geo.admin.ch https://vectortiles4.geo.admin.ch https://wmts.geo.admin.ch https://api.open-meteo.com/v1/forecast; manifest-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types bikeview">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#dce8d8">
 <meta name="apple-mobile-web-app-title" content="BikeView">
@@ -14,11 +14,12 @@
 <link rel="manifest" href="app.webmanifest">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
 <link rel="stylesheet" href="app.css">
+<link rel="modulepreload" href="vendor/maplibre-gl.mjs"><link rel="modulepreload" href="advice.js"><link rel="modulepreload" href="art.js"><link rel="modulepreload" href="bikes.js"><link rel="modulepreload" href="border-data.js"><link rel="modulepreload" href="border.js"><link rel="modulepreload" href="chart.js"><link rel="modulepreload" href="dom.js"><link rel="modulepreload" href="energy.js"><link rel="modulepreload" href="follow.js"><link rel="modulepreload" href="help.js"><link rel="modulepreload" href="lang.js"><link rel="modulepreload" href="legend.js"><link rel="modulepreload" href="map.js"><link rel="modulepreload" href="mascot.js"><link rel="modulepreload" href="motion.js"><link rel="modulepreload" href="place.js"><link rel="modulepreload" href="plan.js"><link rel="modulepreload" href="progress.js"><link rel="modulepreload" href="rides.js"><link rel="modulepreload" href="route.js"><link rel="modulepreload" href="services.js"><link rel="modulepreload" href="settings.js"><link rel="modulepreload" href="sheet.js"><link rel="modulepreload" href="store.js"><link rel="modulepreload" href="systems.js"><link rel="modulepreload" href="track.js"><link rel="modulepreload" href="training.js"><link rel="modulepreload" href="welcome.js"><link rel="modulepreload" href="words.js">
 <script src="theme.js"></script>
 <script type="module" src="app.js"></script>
 </head>
 <body>
-<main class="app">
+<main class="app planning">
   <h1 class="sr">BikeView Switzerland</h1>
   <div id="map" class="map"></div>
   <div id="intro" class="intro" aria-hidden="true">
@@ -55,6 +56,7 @@
       <noscript>BikeView a besoin de JavaScript pour calculer les balades.</noscript>
     </div>
   </aside>
+  <div id="act" class="act" hidden></div>
   <nav class="tabs" aria-label="Pages">
     <i class="slider"></i>
     <button data-tab="plan" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19a2 2 0 1 0 0-.1M18 5a2 2 0 1 0 0-.1M8 19h7a3.500 3.500 0 0 0 0-7H9a3.500 3.500 0 0 1 0-7h7"/></svg>Balade</button>

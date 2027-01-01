@@ -67,12 +67,14 @@ for(const [i,code] of ['fr','de','it','en'].entries()){
   test(`say in ${code}`,t=>{
     t.after(()=>setLanguage('fr'));
     setLanguage(code);
-    for(const row of examples)assert.equal(say(row[0]),row[i]);
+    // In French the signs are tied to their word, so that none starts a line.
+    const loose=text=>text.replaceAll('\u00a0',' ');
+    for(const row of examples)assert.equal(loose(say(row[0])),row[i]);
     for(const name of ['La Chaux-de-Fonds','Monte San Giorgio','Rigi Kulm, Staffel','Biel/Bienne 2']){
       assert.equal(say(name),name);
     }
     const stretch=say('{0} sur {1}',say('de face'),'3 km');
-    assert.equal(say('Vent {0}, {1} km/h en moyenne : {2}.',say('du nord'),12,stretch),wind[i]);
+    assert.equal(loose(say('Vent {0}, {1} km/h en moyenne : {2}.',say('du nord'),12,stretch)),wind[i]);
     assert.equal(say('puis {0}',say('Tournez à gauche').toLowerCase()),turns[i]);
   });
 }

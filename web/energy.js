@@ -170,10 +170,11 @@ export function battery(route,bike,rider,conditions={}) {
   const hours=conditions.hours??[]
   const end=+new Date(conditions.start??hours[0]?.time??0)+seconds*1000
   const cold=hours.reduce((t,h)=>+new Date(h.time)>end?t:Math.min(t,tempOf(h)),15)
-  const usable=capacity(bike)*clamp(1-(15-cold)*.01,.65,1)
+  // Leaving with a battery that is not full: the percentages stay those of the display.
+  const charge=clamp(conditions.charge??1,.05,1),full=capacity(bike)*clamp(1-(15-cold)*.01,.65,1),usable=full*charge
   if (!(usable>0 && Number.isFinite(usable))) throw Error('Capacité de batterie inconnue')
   const low=likely*.85, high=likely*1.2
-  const remaining=wh=>100*(1-wh/usable)
+  const remaining=wh=>100*(charge-wh/full)
   const left={low:remaining(high),likely:remaining(likely),high:remaining(low)}
   const verdict=high>usable?'no':high>.85*usable?'tight':'ok'
   let emptyAt=null, used=0, prev=0

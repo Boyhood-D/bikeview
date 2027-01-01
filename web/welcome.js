@@ -8,6 +8,8 @@ import {bicycle} from './art.js';
 import {cat} from './mascot.js';
 import {settle,calm} from './motion.js';
 import {say} from './lang.js';
+import {place,find} from './place.js';
+import {unblock} from './help.js';
 
 export const WEIGHTS={muscle:13,e25:24,e45:28};
 const NAMES={muscle:'Mon vélo',e25:'Mon vélo électrique',e45:'Mon vélo 45'};
@@ -50,14 +52,14 @@ const TOUR=[
 
 export function createWelcome({onDone}){
   const box=$('welcome');let draft=null,list=[],at=0,mode='first',chosen=null;
-  const steps=()=>list.filter(step=>step.part!=='ask'||!step.question.when||step.question.when(draft.bike));
+  const steps=()=>list.filter(step=>step.part==='place'?step.wanted:step.part!=='ask'||!step.question.when||step.question.when(draft.bike));
   box.addEventListener('cancel',event=>{event.preventDefault();if(mode!=='first')box.close();else if(at>0)go(-1);});
 
   function start(next='first'){
     mode=next;at=0;chosen=null;
     draft={bike:cleanBike({kind:'e25',name:NAMES.e25}),rider:{...state.rider},more:{},asked:{},roads:{quiet:'calm',ground:'any',...read('plan',{})}};
     const ask=QUESTIONS.filter(({rider})=>mode==='first'||!rider).map(question=>({part:'ask',question})),tour=TOUR.map(page=>({part:'tour',page}));
-    list=mode==='bike'?ask:mode==='tour'?tour:[{part:'hello'},...ask,...tour,{part:'rules'}];
+    list=mode==='bike'?ask:mode==='tour'?tour:[{part:'hello'},{part:'place',wanted:true},...ask,...tour,{part:'rules'}];
     // The bike is known already, only the rules were not read: nothing to ask again.
     if(mode==='rules')list=[{part:'rules'}];
     show(0);if(!box.open)box.showModal();
@@ -79,6 +81,8 @@ export function createWelcome({onDone}){
   const last=()=>at>=steps().length-1;
   function go(by){
     chosen=null;
+    // Decided once, when leaving the first page: later changes never move the questions.
+    if(by>0&&steps()[at].part==='hello')for(const step of list)if(step.part==='place')step.wanted=place.state!=='granted';
     const now=steps(),step=now[at];
     if(by>0&&step.part==='ask'&&!now.slice(at+1).some(({part})=>part==='ask'))keepBike();
     if(by>0&&last()){if(mode==='bike')keepBike();finish();return;}
@@ -92,7 +96,7 @@ export function createWelcome({onDone}){
     if(draft.kept)keepBike();
     else if(!state.bikes.length){
       keepBike();if(!Object.keys(draft.asked).length)write('skipped',JSON.stringify([state.bikes,state.rider]));
-      toast(draft.asked.kind?'Réponses gardées. Complétez-les dans « Mon vélo ».':'Réglé sur un vélo électrique 25 km/h courant. Changez-le dans « Mon vélo ».');}
+      if(draft.asked.kind)toast('Réponses gardées. Complétez-les dans « Mon vélo ».');}
     at=steps().length-1;show(1);
   }
   function options(question){
@@ -115,6 +119,8 @@ export function createWelcome({onDone}){
   function roads(){return wishes(draft.bike,draft.roads,(name,value)=>{draft.roads[name]=draft.asked.roads=value;});}
   function body(step){
     if(step.part==='hello')return [make('div','hello',bicycle(),make('h2',{id:'welcome-title'},'Bienvenue sur BikeView'),make('p',null,'Des balades à vélo dans toute la Suisse, calculées pour votre vélo et la météo du moment.'),make('p','note','Quelques questions, puis un petit tour de l’app. Deux minutes, et vous pouvez tout passer.'))];
+    if(step.part==='place'){const ok=place.state==='granted';return [make('div','tour',make('div',`sample where${ok?' found':''}`,make('i'),icon('here')),make('h2',{id:'welcome-title'},ok?'Position trouvée':'Votre position'),make('p',null,ok?'Le départ se placera tout seul, et l’app vous suivra sur le trajet.':'Elle place le départ toute seule et vous suit sur le trajet. Sans elle, vous cherchez un lieu ou touchez la carte.'),
+      !ok&&make('p','note',place.state==='denied'?'Elle est bloquée pour l’instant. Vous pouvez le changer maintenant ou plus tard.':'Choisissez « Lorsque l’app est active » ou « Autoriser » : le navigateur s’en souviendra.'))];}
     if(step.part==='ask'){const {question}=step;return [make('header',null,make('h2',{id:'welcome-title'},question.title),make('p','note',question.text)),question.amount?amount(question.amount,question.id):question.roads?roads():options(question)];}
     if(step.part==='tour')return [make('div','tour',step.page.art(),make('h2',{id:'welcome-title'},step.page.title),make('p',null,step.page.text),step===list.find(({part})=>part==='tour')&&draft.kept&&result())];
     return [make('header',null,make('h2',{id:'welcome-title'},'Avant de rouler')),make('ul','points',[['warn','Regardez la route, pas l’écran. Arrêtez-vous pour lire la carte.'],['flag','Les panneaux et les règles passent avant l’itinéraire proposé, qui peut être faux, fermé ou interdit à votre vélo.'],['battery','Le temps, la batterie et la météo sont des estimations. Gardez de la marge.'],['heart','Vous roulez sous votre responsabilité. En cas d’urgence, appelez le 144 ou le 112.']].map(([mark,text])=>make('li',null,icon(mark),make('span',null,text)))),
@@ -134,12 +140,14 @@ export function createWelcome({onDone}){
     fill(box,make('div','bar',bar),
       make('div','head',at>0?iconButton('back','Retour',()=>go(-1)):mode!=='first'&&mode!=='rules'?iconButton('close','Fermer',()=>box.close()):make('span','icon'),make('span','grow'),step.part!=='rules'&&make('button',{type:'button',class:'skip',onclick:skip},mode==='first'?'Tout passer':'Passer')),
       make('div','middle',main),
-      make('div','foot',needs?make('button',{type:'button',class:'quiet',onclick:()=>go(1)},'Passer cette question'):make('button',{type:'button',class:'main-action',onclick:()=>go(1)},label)));
+      make('div','foot',step.part==='place'&&place.state!=='granted'&&place.state!=='none'?[make('button',{type:'button',class:'main-action',onclick:locate},icon('here'),place.state==='denied'?'Voir comment l’autoriser':'Autoriser la position'),make('button',{type:'button',class:'quiet',onclick:()=>go(1)},'Plus tard')]:needs?make('button',{type:'button',class:'quiet',onclick:()=>go(1)},'Passer cette question'):make('button',{type:'button',class:'main-action',onclick:()=>go(1)},label)));
     requestAnimationFrame(()=>requestAnimationFrame(()=>{bar.style.transform=`scaleX(${(at+1)/all.length})`;}));
     if(by)settle(main,[{opacity:0,transform:`translateX(${by*44}px)`},{opacity:1,transform:'none'}],380);
     const picked=main.querySelector('[aria-pressed=true]');if(picked)picked.scrollIntoView({block:'center'});
     main.tabIndex=-1;main.focus({preventScroll:true});
   }
+  async function locate(){if(place.state==='denied'){unblock();return;}await find().catch(()=>{});if(place.state==='denied')unblock();}
+  addEventListener('placechange',()=>{if(box.open&&steps()[at]?.part==='place')show(0);});
   return {start,get open(){return box.open;}};
 }
 

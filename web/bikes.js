@@ -1,5 +1,5 @@
 // The bikes and their rider.
-import {$,make,named,icon,segments,toggle,head,iconButton,field,toast,ask,num} from './dom.js';
+import {$,make,named,icon,segments,toggle,head,iconButton,field,fold,toast,ask,num} from './dom.js';
 import {swap} from './motion.js';
 import {say} from './lang.js';
 import {WEIGHTS} from './welcome.js';
@@ -62,13 +62,15 @@ export function createBikes({onAdd}){
       this.value='';
     }});
     const actions=make('div','photo-actions',make('button',{type:'button',onclick:()=>input.click()},icon('camera'),'Photo'));
-    const electric=bike.kind!=='muscle',bosch=electric&&bike.system==='bosch',told=make('p','note',modeText(bike.mode));
-    view.replaceChildren(...[
-      head(named(bike.name),iconButton('back','Retour aux vélos',()=>swap(view,()=>{edited=null;draw();},{side:-1})),iconButton('trash','Supprimer ce vélo',async()=>{
+    const more=view.querySelector('[data-name=more]')?.open;
+    const erase=make('button',{type:'button',class:'quiet danger',async onclick(){
         if(!await ask('Supprimer ce vélo ?',say('{0} et sa photo seront effacés de cet appareil.',bike.name),'Supprimer'))return;
         state.bikes=state.bikes.filter(({id})=>id!==bike.id);if(state.chosen===bike.id)state.chosen=state.bikes[0]?.id??null;
         keep();remove('photos',bike.id).catch(()=>{});edited=null;draw();toast('Vélo supprimé.');
-      })),
+      }},icon('trash'),'Supprimer ce vélo');
+    const electric=bike.kind!=='muscle',bosch=electric&&bike.system==='bosch',told=make('p','note',modeText(bike.mode));
+    view.replaceChildren(...[
+      head(named(bike.name),iconButton('back','Retour aux vélos',()=>swap(view,()=>{edited=null;draw();},{side:-1}))),
       make('div','photo',spot,actions),input,range,
       field('Nom',make('input',{type:'text',maxlength:40,value:bike.name,onchange(){change({name:this.value});this.value=bike.name;view.querySelector('.head h2').textContent=bike.name;}})),
       make('div','section',make('h3',null,'Moteur'),segments('Assistance',Object.entries(KIND),bike.kind,kind=>change({kind,weight:WEIGHTS[kind]},true))),
@@ -78,19 +80,22 @@ export function createBikes({onAdd}){
       bosch&&bike.drive!=='unknown'&&make('dl','facts',[['Couple',`${driveOf(bike).torque} Nm`],['Puissance',`${driveOf(bike).power} W`],[say('Aide en {0}',modeName(bike.mode)),`${Math.round(modesOf(bike)[bike.mode]*100)} %`]].map(([name,value])=>make('div',null,make('dt',null,name),make('dd',null,value)))),
       bosch&&driveOf(bike).approx&&bike.drive!=='unknown'&&make('p','note','Certaines valeurs de ce moteur, surtout ses modes variables, sont estimées. Un vélociste peut aussi avoir changé les réglages.'),
       bosch&&field('Batterie',make('select',{onchange(){const [model,wh]=BATTERIES[this.value]??[null,bike.battery.wh];change({battery:{...bike.battery,model,wh}},true);}},make('option',{value:'',selected:!bike.battery.model},'Autre, ou deux batteries'),BATTERIES.map(([name,wh],i)=>make('option',{value:i,selected:name===bike.battery.model},name))),'Le nom est écrit sur la batterie.'),
-      electric&&make('div','pair',
+      electric&&make('div',bike.battery.model?'section':'pair',
         !bike.battery.model&&numeric('Taille de la batterie',bike.battery.wh,100,2000,'En Wh, noté dessus',input=>{change({battery:{...bike.battery,wh:input.value}});input.value=bike.battery.wh;}),
-        numeric('État de la batterie',Math.round(bike.battery.health*100),50,100,'En %. Neuve : 100',input=>{change({battery:{...bike.battery,health:input.value/100}});input.value=Math.round(bike.battery.health*100);})),
+        numeric('Santé de la batterie',Math.round(bike.battery.health*100),50,100,'En %. Neuve : 100',input=>{change({battery:{...bike.battery,health:input.value/100}});input.value=Math.round(bike.battery.health*100);})),
       bosch&&driveOf(bike).system==='smart'&&make('div','rows',toggle('PowerMore 250 en plus',bike.battery.extra>0,on=>change({battery:{...bike.battery,extra:on?250:0}}),'La petite batterie d’appoint de Bosch')),
-      electric&&!bike.battery.model&&make('details',null,make('summary',null,'Seulement des V et des Ah ?'),make('div',null,make('p','note','Multipliez-les : 36 V × 14 Ah donnent 504 Wh. Avec deux batteries, additionnez les Wh.'))),
+      electric&&!bike.battery.model&&make('p','note','Seulement des V et des Ah ? Multipliez-les : 36 V × 14 Ah donnent 504 Wh. Avec deux batteries, additionnez les Wh.'),
       electric&&make('div','section',make('h3',null,'Assistance habituelle'),segments('Assistance habituelle',Object.keys(modesOf(bike)).map(mode=>[mode,modeName(mode)]),bike.mode,mode=>{const row=$('scroller').scrollTop;change({mode},bosch);told.textContent=say(modeText(mode));$('scroller').scrollTop=row;}),told),
+      make('div','folds',fold('more','look','Réglages avancés',`${num(bike.weight)} kg`,more,...[
       electric&&!bosch&&make('div','section',make('h3',null,'Place du moteur'),segments('Place du moteur',Object.entries(MOTOR),bike.motor,motor=>change({motor}))),
       numeric('Poids du vélo',bike.weight,5,80,'En kg, batterie comprise',input=>{change({weight:input.value});input.value=bike.weight;}),
       Math.abs(bike.factor-1)>.02&&make('button',{type:'button',class:'quiet',onclick:()=>{change({factor:1},true);toast('Estimation remise à zéro.');}},'Oublier l’ajustement de mes sorties'),
+      ].filter(Boolean))),
+      erase,
     ].filter(Boolean));
     tell();
     photo(bike.id,spot).then(found=>{if(found&&mine===turn)actions.prepend(make('button',{type:'button',onclick:async()=>{await remove('photos',bike.id).catch(()=>{});edit(bike);}},icon('trash'),'Retirer'));});
   }
   function draw(){const bike=state.bikes.find(({id})=>id===edited);bike?edit(bike):list();}
-  return {draw,show(id){if(!$('view-bikes').hidden)swap(view,()=>{edited=id;draw();});},home(){edited=null;draw();}};
+  return {draw,show(id){if(!$('view-bikes').hidden)swap(view,()=>{edited=id;draw();});},home(id=null){edited=id;draw();}};
 }

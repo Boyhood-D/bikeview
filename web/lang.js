@@ -25,8 +25,11 @@ function find(text){
   return /[^.]\.$/.test(key)&&table.has(key.slice(0,-1))?table.get(key.slice(0,-1))+'.':null;
 }
 // A text in the language of the page. Several sentences or a list may also be known piece by piece; names stay as they are.
+// French signs stay with their word at the end of a line.
+const stick=text=>typeof text==='string'?text.replace(/« /g,'«\u00a0').replace(/ (?=[»?!:;%])/g,'\u00a0'):text;
 export function say(text,...values){
-  if(!at||typeof text!=='string'||!/\p{L}/u.test(text))return values.length?put(text,values):text;
+  if(!at)return stick(values.length?put(text,values):text);
+  if(typeof text!=='string'||!/\p{L}/u.test(text))return values.length?put(text,values):text;
   if(values.length)return put(table.get(text)??text,values);
   const [,before,core,after]=text.match(/^(\s*)([\s\S]*?)(\s*)$/),whole=find(core);
   if(whole!==null)return before+whole+after;
